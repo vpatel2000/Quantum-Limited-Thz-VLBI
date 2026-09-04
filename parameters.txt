@@ -1,0 +1,111 @@
+# ==============================================================================
+# PARAMETERS CONFIGURATION FILE
+# ==============================================================================
+# This parameter file stores commonly and repeatedly used parameters across
+# all Jupyter Notebooks (*.ipynb) and Python plotting routines in this project.
+#
+# Syntax: KEY = VALUE
+# Values are valid Python literals (lists, floats, ints, strings).
+# Lines starting with '#' are comments. Section headers [SECTION] are ignored.
+#
+# How to access in any .ipynb notebook:
+# ------------------------------------
+# Method 1 (Direct import - recommended):
+#     from parameters import rlims, R, M0
+#     print(rlims)  # [6.2, 6.3]
+#
+# Method 2 (Module access):
+#     import parameters as params
+#     print(params.rlims)  # [6.2, 6.3]
+#
+# Method 3 (Dynamic loader):
+#     from parameters import load_parameters
+#     p = load_parameters("parameters.txt")
+#     print(p["rlims"])  # [6.2, 6.3]
+# ==============================================================================
+
+[EMISSION_AND_GEOMETRY]
+# Emission ring radial boundaries [r0, r1] in gravitational units (GM/c^2)
+# Used in Figures 8, 10, 11, 13 and visibility_routines & jmn_full_moon_routines
+rlims = [6.2, 6.3]
+
+# Inner emission boundary r0 (GM/c^2)
+r0 = 6.2
+
+# Outer emission boundary r1 (GM/c^2)
+r1 = 6.3
+
+# Innermost accretion boundary R_in / r_cut values (GM/c^2) within which j_nu = 0
+# Used in Figures 2, 5, 6, 10, 11, 14 and intensity_routines
+R = [2, 3, 3.6, 3.8, 5, 6]
+
+# Explicit alias for R
+r_cut_values = [2, 3, 3.6, 3.8, 5, 6]
+
+# Fiducial JMN-1 naked singularity metric matching parameter (for M0 > 2/3)
+m0 = 0.7
+
+# List of JMN-1 metric matching parameters for M0 < 2/3 (full-moon shadow regime)
+# Used in Figures 12, 13 and jmn_full_moon_routines
+M0 = [0.15, 0.4, 0.6, 0.65]
+
+# Emission model identifiers:
+#   em = 2   ->  em.3 : j_nu proportional to r^(-2)
+#   em = 3   ->  em.2 : j_nu proportional to r^(-3)
+#   em = 'x' ->  em.1 : j_nu proportional to r^(-4)
+em_models = [2, 3, 'x']
+
+# Emission model labels and filename suffixes
+em_list = ['j2', 'j3', 'jx']
+
+# Number of pixels along each spatial axis for 2D shadow ray-tracing grids
+nxy = 1000
+
+# Physical grid length / diameter in gravitational units (GM/c^2)
+GRID_LENGTH = 10
+
+# Probed radial impact parameter limit in GM/c^2
+lim_probed = 9
+
+
+[OBSERVER_SGR_A]
+# Sgr A* black hole mass in solar units (M_sun)
+gamma = 4.14e6
+
+# Distance to Sgr A* in parsecs (pc)
+obs_dist_sgrA = 8127
+
+# Black hole mass in solar masses
+Mbh_solar_sgrA = 4.14e6
+
+
+[OBSERVER_M87]
+# M87* black hole mass in solar units (M_sun)
+Mbh_solar_m87 = 6.5e9
+
+# Observer distance to M87* in parsecs (16.8 kpc)
+obs_dist_m87 = 16800
+
+
+[INTERFEROMETRY_EHT]
+# EHT nominal resolution at 230 GHz in microarcseconds (uas)
+eht_res = 23
+
+# Interferometric baseline spatial frequency range in cycles/radian (0 to 10 Glambda)
+k_min = 0.0
+k_max = 10.0
+k_num = 1000
+
+
+[COMPUTATION]
+# Number of CPU slots / worker processes for multiprocessing
+nSlots = 18
+
+# Default subplot grid spacing
+wspace = 0.27
+hspace = 0.2
+
+# Standard figure dimensions (width, height) in inches
+figsize_3panel = [16, 5]
+figsize_6panel = [16, 21]
+
