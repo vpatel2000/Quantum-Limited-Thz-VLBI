@@ -2,7 +2,7 @@ import astropy.units as u
 from matplotlib.ticker import MultipleLocator, ScalarFormatter, AutoMinorLocator
 from matplotlib.colors import LogNorm
 from scipy.fft import rfft, rfftfreq
-from skimage.filters import window
+# from skimage.filters import window
 import seaborn as sns
 import multiprocessing
 import os
@@ -210,6 +210,62 @@ def hankel0(b, I, k_vals, res):
         V.append(2*np.pi * simpson(integrand, b) * blur_factor)
     return np.array(V)
 
+def theta_eq(b_lims, b_raw, I_raw, u=1.0e9, blur_fwhm_uas=0.0):
+    """
+    Equivalent circular-Gaussian FWHM (μas) of the tapered, circularly symmetric
+    image, measured as in EHT Paper II (Eq. 8):
+
+        theta = 2 sqrt(ln 2) / (pi u) * sqrt( ln( V(0) / |V(u)| ) )
+
+    The taper is applied here, once: I = I_raw * T(b_raw; b0, b1).
+
+    Parameters
+    ----------
+    b_lims : tuple of float
+        (b0, b1) in gravitational units (GM/c^2): taper start and end.
+    b_raw : numpy.ndarray
+        Impact parameters in gravitational units (GM/c^2), increasing, starting
+        at/near 0 and extending past b1. Converted to radians internally with
+        uas_conFactor (μas per M).
+    I_raw : numpy.ndarray
+        UNtapered intensity at b_raw (any normalisation; I >= 0).
+    u : float, optional
+        Baseline in wavelengths (λ) at which the size is measured.
+        Default 1e9 (1 Gλ, a typical SMT–LMT baseline, as in Paper II).
+    blur_fwhm_uas : float, optional
+        Gaussian blur FWHM in μas. 0 (default) gives the intrinsic size; use the
+        interstellar scattering-kernel FWHM to compare with Paper II's on-sky
+        sizes. Do NOT use the EHT restoring beam.
+
+    Returns
+    -------
+    float
+        Equivalent Gaussian FWHM in μas.
+
+    Raises
+    ------
+    ValueError
+        If V(0) <= 0 (negative intensity or decreasing b), or if
+        V(0)/|V(u)| <= 1 (source unresolved at u).
+    """
+    UAS = np.pi / 180 / 3600 / 1e6
+    b = np.asarray(b_raw, float) * uas_conFactor *(1e-6) * (1/3600) * (np.pi/180)
+    I = np.asarray(I_raw, float) * T(b_raw, b_lims[0], b_lims[1])
+
+    V = hankel0(b, I, [0.0, u], blur_fwhm_uas)
+
+    if V[0] <= 0:
+        raise ValueError(f"V(0) = {V[0]:.3e} <= 0: check that I >= 0 and b is increasing")
+    
+    ratio = V[0] / abs(V[1])
+
+    if ratio <= 1.0:
+        raise ValueError(f"V[0]/|V[{u/1e9:.1e} Gλ]| = {ratio:.3f} <= 1: source unresolved at u = {u/1e9:.1e} Gλ")
+    
+    theta = 2 * np.sqrt(np.log(2)) / (np.pi * u) * np.sqrt(np.log(ratio))
+
+    return theta / UAS          # μas
+
 def minima_locator(A):
     """
     Locate local minima in a 1D profile (e.g., visibility amplitude nulls).
@@ -320,6 +376,22 @@ def compute_intensity_jx(dist, obs_dist_gu, r_cut, r0, r1):
     shadow_obj.b = dist
     return dist, shadow_obj.final_intensity()
 
+def vis_contrast(C, b):
+    """
+    Signed visibility of the tapered intensity contrast C(b) = I(b) T(b) / Ic.
+    Returns V (real, signed), its numerical error floor, and the raw Simpson results.
+    """
+    V_h  = hankel0(b,      C,      k_val, eht_res)
+    V_2h = hankel0(b[::2], C[::2], k_val, eht_res)
+    V_4h = hankel0(b[::4], C[::4], k_val, eht_res)
+
+    R_h  = V_h  + (V_h  - V_2h) / 15                # Simpson + 1 Richardson step
+    R_2h = V_2h + (V_2h - V_4h) / 15
+
+    V     = R_h                                     # final integral (signed)
+    V_err = np.abs(R_h - R_2h) / 63                 # numerical error floor on R_h
+    return V, V_err, (V_h, V_2h, V_4h)
+
 def intensity_profile_hankel_sch(ax,i,k, em, rlims, shadowR3 = None, figUse = False, phase_req = False):
     """
     Compute and plot Hankel visibility amplitude for a Schwarzschild black hole.
@@ -423,35 +495,20 @@ def intensity_profile_hankel_sch(ax,i,k, em, rlims, shadowR3 = None, figUse = Fa
         contrast = intensity/intensity[0]
         # contrast = intensity
 
-        ## Error analysis
-        hankel_val_h = hankel0(b, contrast, k_val, eht_res) 
-        hankel_val_2h = hankel0(b[::2], contrast[::2], k_val, eht_res)
-        hankel_val_4h = hankel0(b[::4], contrast[::4], k_val, eht_res)
-
-        correction_term_h =  (np.abs(hankel_val_h) - np.abs(hankel_val_2h)) / 15
-        
-        contrast_vis_amp_h =  np.abs(hankel_val_h) + correction_term_h  ## This is the final integral
-        min_ind, min_val = minima_locator(np.abs(contrast_vis_amp_h/contrast_vis_amp_h[0]))
-
-        correction_term_2h =  (np.abs(hankel_val_2h) - np.abs(hankel_val_4h)) / 15
-        contrast_vis_amp_2h =  np.abs(hankel_val_2h) + correction_term_2h
-
-        ## 6th order error estimate
-        sixth_order_error = (np.abs(contrast_vis_amp_h/contrast_vis_amp_h[0]) - np.abs(contrast_vis_amp_2h/contrast_vis_amp_2h[0]))/63
+        V, V_err, (V_h, V_2h, _) = vis_contrast(contrast, b)
+        min_ind, min_val = minima_locator(np.abs(V/V[0]))
 
         ## Phase requirements:
-        phase_correction_term = (hankel_val_h - hankel_val_2h)/15
-        corrected_integral_for_phase = hankel_val_h + phase_correction_term
-        phase = np.angle(corrected_integral_for_phase)
+        phase = np.angle(V)
         
         if phase_req:
             return phase
         
         else:
             if j == 0:
-                ax[i,k].plot(k_val*1e-9, np.abs(contrast_vis_amp_h/contrast_vis_amp_h[0]), linestyle ='-.', color = 'black', label=r'Sch: $\mathrm{R}_{in}$ = ' + f'{r_cut}')
+                ax[i,k].plot(k_val*1e-9, np.abs(V/V[0]), linestyle ='-.', color = 'black', label=r'Sch: $\mathrm{R}_{in}$ = ' + f'{r_cut}')
             else:   
-                ax[i,k].plot(k_val*1e-9, np.abs(contrast_vis_amp_h/contrast_vis_amp_h[0]), linestyle ='-.', label=f'{r_cut}')
+                ax[i,k].plot(k_val*1e-9, np.abs(V/V[0]), linestyle ='-.', label=f'{r_cut}')
 
             ax[i,k].tick_params(axis='both', which='minor', direction='in', width=0.75, length=4, bottom=False, top=True, left=True, right=True)
             ax[i,k].tick_params(axis='x', which='minor', direction='in', width=0.75, length=4, bottom=True)
@@ -482,8 +539,9 @@ def intensity_profile_hankel_sch(ax,i,k, em, rlims, shadowR3 = None, figUse = Fa
                     columnspacing = 1,
                     loc = 'upper right',
                     fontsize = 12)
-            
-            return ax, sixth_order_error, min_ind, min_val, intensity[0], [ contrast_vis_amp_h[0], contrast_vis_amp_2h[0] ]
+
+            ## Previous function also returned: intensity[0], [ V_h[0], V_2h[0] ]
+            return ax, V, V_err, min_ind, min_val
         
 def intensity_profile_hankel_sch_opt(k_val, r0, delta, em, R ,phase_req = False):
     """
@@ -633,7 +691,7 @@ def compute_intensity_jmn1_jx(dist, obs_dist_gu, r_cut, m0, r0, r1):
     shadow_obj.b = dist
     return dist, shadow_obj.final_intensity()
 
-def intensity_profile_hankel_jmn(ax,i,k, em, zero_baseline_intensity, zero_baseline_contrast_vis_amp,  rlims, shadowR3 = None, figUse = False):
+def intensity_profile_hankel_jmn(ax,i,k, em,  rlims, shadowR3 = None, figUse = False):
     """
     Compute and plot Hankel visibility amplitude for JMN-1 naked singularity.
 
@@ -726,28 +784,18 @@ def intensity_profile_hankel_jmn(ax,i,k, em, zero_baseline_intensity, zero_basel
         b = np.array([x[0] for x in results]) * uas_conFactor * (1e-6) * (1/3600) * (np.pi/180) ## This puts impact parameter in radians
         
         intensity = np.array([x[1] for x in results]) * T(np.array([x[0] for x in results]), r0,r1)
-        contrast = intensity/zero_baseline_intensity
+        contrast = intensity/intensity[0]
 
-        ## Error analysis
-        hankel_val_h = hankel0(b, contrast, k_val, eht_res) 
-        hankel_val_2h = hankel0(b[::2], contrast[::2], k_val, eht_res)
-        hankel_val_4h = hankel0(b[::4], contrast[::4], k_val, eht_res)
+        V, V_err, (_, _, _) = vis_contrast(contrast, b)
+        min_ind, min_val = minima_locator(np.abs(V/V[0]))
 
-        correction_term_h =  (np.abs(hankel_val_h) - np.abs(hankel_val_2h)) / 15
-        
-        contrast_vis_amp_h =  np.abs(hankel_val_h) + correction_term_h  ## This is the final integral
-        min_ind, min_val = minima_locator(np.abs(contrast_vis_amp_h/zero_baseline_contrast_vis_amp[0]))
-
-        correction_term_2h =  (np.abs(hankel_val_2h) - np.abs(hankel_val_4h)) / 15
-        contrast_vis_amp_2h =  np.abs(hankel_val_2h) + correction_term_2h
-
-        ## 6th order error estimate
-        sixth_order_error = (np.abs(contrast_vis_amp_h/zero_baseline_contrast_vis_amp[0]) - np.abs(contrast_vis_amp_2h/zero_baseline_contrast_vis_amp[1]))/63
+        # ## Phase requirements:
+        # phase = np.angle(V)
 
         if j == 0:
-            ax[i,k].plot(k_val*1e-9,np.abs(contrast_vis_amp_h/zero_baseline_contrast_vis_amp[0]), linestyle ='-.', color = 'orange', label=r'JMN-1:' + '\n$\mathrm{R}_{in}$ = ' + f'{r_cut}')
+            ax[i,k].plot(k_val*1e-9,np.abs(V/V[0]), linestyle ='-.', color = 'orange', label=r'JMN-1:' + '\n$\mathrm{R}_{in}$ = ' + f'{r_cut}')
         else:   
-            ax[i,k].plot(k_val*1e-9,np.abs(contrast_vis_amp_h/zero_baseline_contrast_vis_amp[0]), linestyle ='-.', label=f'{r_cut}')
+            ax[i,k].plot(k_val*1e-9,np.abs(V/V[0]), linestyle ='-.', label=f'{r_cut}')
 
     ax[i,k].tick_params(axis='both', which='minor', direction='in', width=0.75, length=4, bottom=False, top=True, left=True, right=True)
     ax[i,k].tick_params(axis='x', which='minor', direction='in', width=0.75, length=4, bottom=True)
@@ -779,8 +827,92 @@ def intensity_profile_hankel_jmn(ax,i,k, em, zero_baseline_intensity, zero_basel
             loc = 'upper right',
             fontsize = 12)
     
-    return ax, sixth_order_error, min_ind, min_val
+    return ax, V, V_err, min_ind, min_val
 
+
+## This function evaluates the effective size for the JMN-1 and BH for given (b0,b1) pairs
+
+def intensity_calculator(em, r_cut=2, singularity='sch'):
+    """
+    Ray-trace the radial intensity profile I(b) of a spherically accreting
+    Schwarzschild BH or JMN-1 naked singularity.
+
+    The profile returned is UNTAPERED: the image-plane taper T(b; b0, b1) is
+    applied later, in theta_eq. Ray-trace once per (singularity, em, r_cut) and
+    reuse the arrays for every (b0, b1).
+
+    Parameters
+    ----------
+    b0, b1 : float
+        Passed to the ray tracer's radial-cut arguments. Set them to values the
+        ray tracer treats as "no radial cut" (e.g. very large radii). A radial
+        emissivity cut changes the interior intensity differently for Sch and
+        JMN-1 and breaks the taper-independence of |V_JMN - V_Sch|.
+    em : int or str
+        Emissivity model: 'x' for em.1 (Kocherlakota & Rezzolla 2022), or the
+        power-law index n for j ∝ r^-n.
+    r_cut : float, optional
+        Inner radius (M) inside which the emissivity is zero. Default 2.
+        r_cut = 3.8 selects the M87* observer distance; anything else uses Sgr A*.
+    singularity : {'sch', 'jmn1'}, optional
+        'sch' for Schwarzschild, 'jmn1' for JMN-1 (uses the global m0).
+        Default 'sch'.
+
+    Returns
+    -------
+    b_raw : numpy.ndarray
+        Impact parameters in gravitational units (GM/c^2), increasing,
+        from ~0 to GRID_LENGTH (currently 10 M).
+    intensity_raw : numpy.ndarray
+        Untapered specific intensity at each b_raw (arbitrary units).
+
+    Notes
+    -----
+    [1] GRID_LENGTH = 10 limits b to <= 10 M, so any taper used later must have
+        b1 < 10 M. Extend the grid (or the tail) if a larger source is needed.
+
+    [2] In compute_intensity functions (r0, r1) = (100,101) as dummy values as anyways T = 1 always.
+    """
+
+    GRID_LENGTH = 30    ### SAY DIAMETER OF YOUR CIRCULAR EMISSION REGION
+    nxy = GRID_LENGTH * 500
+    b_probed = np.zeros(nxy)
+    pixel_length = GRID_LENGTH/nxy  ## pixel lenth is determined at time of generation
+
+    for m in range(nxy):
+        b_probed[m] = np.round(np.sqrt((0.5 * pixel_length)**2 + ((m + 0.5) * pixel_length)**2),12)
+
+    if r_cut == 3.8:
+        obs_dist_gu = obs_dist_gu_m87
+    else:
+        obs_dist_gu = obs_dist_gu_sgrA
+
+    if singularity == 'sch':
+        if em =='x':
+            with mp.Pool(nSlots) as pool:
+                results = pool.starmap(compute_intensity_jx, [(b, obs_dist_gu, r_cut, 100, 101) for b in b_probed])
+        else:
+            with mp.Pool(nSlots) as pool:
+                results = pool.starmap(compute_intensity, [(b, obs_dist_gu, r_cut, em, 100, 101) for b in b_probed])
+
+    elif singularity == 'jmn1':
+        if em =='x':
+            with mp.Pool(nSlots) as pool:
+                results = pool.starmap(compute_intensity_jmn1_jx, [(b,obs_dist_gu, r_cut, m0, 100, 101) for b in b_probed])
+        else:
+            with mp.Pool(nSlots) as pool:
+                results = pool.starmap(compute_intensity_jmn1, [(b,obs_dist_gu, r_cut, em, m0, 100, 101) for b in b_probed])   
+
+    else:
+        raise ValueError("The parameter 'singularity can be 'sch' for Schwarzschild BH or 'jmn1' for JMN-1 NS")
+    
+    b_raw = np.array([x[0] for x in results])  ## Impact parameter in Gm/c^2 units
+    # k_val = np.linspace(10e9, 20e9, 10000)
+    intensity_raw = np.array([x[1] for x in results])   
+
+    # theta = theta_eq(b, intensity)
+
+    return b_raw, intensity_raw
 
 def intensity_profile_hankel_diff(ax,i,k, em, r_cut, rlims, shadowR3 = None, figUse = False):
     """
