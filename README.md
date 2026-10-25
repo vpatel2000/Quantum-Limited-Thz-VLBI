@@ -61,7 +61,11 @@ The codebase is organized into **Main Manuscript Figures** (`Figure_*.ipynb` and
 
 - **Schwarzschild Black Hole:**  
   Described by the static, vacuum line element:
-  $$ds^2 = -\left(1 - \frac{2M}{r}\right)dt^2 + \left(1 - \frac{2M}{r}\right)^{-1}dr^2 + r^2(d\theta^2 + \sin^2\theta d\phi^2)$$
+
+$$
+ds^2 = -\left(1 - \frac{2M}{r}\right)dt^2 + \left(1 - \frac{2M}{r}\right)^{-1}dr^2 + r^2(d\theta^2 + \sin^2\theta d\phi^2)
+$$
+
   The event horizon sits at $r_H = 2M$, the unstable photon sphere at $r_{\text{ph}} = 3M$, and the critical impact parameter (defining the shadow radius) is $b_c = 3\sqrt{3}M \approx 5.196M$.
 
 - **JMN-1 Naked Singularity:**  
@@ -72,19 +76,26 @@ The codebase is organized into **Main Manuscript Figures** (`Figure_*.ipynb` and
 ### Accretion & Emission Models
 
 Emission originates from infalling plasma under Bondi-Michel spherical accretion. The monochromatic emissivity $j_\nu$ obeys power-law fall-offs:
-- **$em.1$ (`jx`):** $j_\nu \propto r^{-4}$
-- **$em.2$ (`j3`):** $j_\nu \propto r^{-3}$
-- **$em.3$ (`j2`):** $j_\nu \propto r^{-2}$
+- **`em.1` (`jx`):** $j_\nu \propto r^{-4}$
+- **`em.2` (`j3`):** $j_\nu \propto r^{-3}$
+- **`em.3` (`j2`):** $j_\nu \propto r^{-2}$
 
 An innermost accretion boundary $R_{\text{in}}$ (or $r_{\text{cut}}$) is imposed such that $j_\nu = 0$ for $r < R_{\text{in}}$, testing $R_{\text{in}} \in \{2.0, 3.0, 3.6, 3.8, 5.0, 6.0\}\ GM/c^2$.
 
 ### Interferometric Visibilities
 
 The complex visibility $V(u, v)$ observed by an interferometer is the 2D spatial Fourier transform of the source sky brightness $I(x, y)$:
-$$V(u, v) = \iint I(x, y) \exp\left[-2\pi i (ux + vy)\right] dx\, dy$$
+
+$$
+V(u, v) = \iint I(x, y) \exp\left[-2\pi i (ux + vy)\right] dx\, dy
+$$
 
 Under circular symmetry, this reduces to the 1D Hankel transform of zero-th order:
-$$\mathcal{V}(q) = 2\pi \int_0^\infty I(b) J_0(2\pi q b) b\, db$$
+
+$$
+\mathcal{V}(q) = 2\pi \int_0^\infty I(b) J_0(2\pi q b) b\, db
+$$
+
 where $q = \sqrt{u^2 + v^2}$ represents the baseline spatial frequency (measured in $\text{G}\lambda$) and $J_0$ is the zero-th Bessel function of the first kind.
 
 ### Size Matching & Sensitivity Framework
@@ -100,42 +111,79 @@ The pipeline evaluates 18 astrophysical model cases ($3\ \text{emissivity models
 - All subsequent sensitivity and detection results hold conservatively for **all** allowed tapers.
 
 #### 2. Visibility Amplitudes & Spacetime Difference
-- At baseline length $L$ (in $\text{G}\lambda$), visibility amplitude is normalized to the zero-baseline total flux:
-  $$A(L) = \frac{|V(L)|}{V(0)}$$
-  expressing $A(L)$ as a fraction of the total flux $V_0$.
-- The signed visibility difference between the two spacetimes is:
-  $$D(L) = A_{\text{JMN1}}(L) - A_{\text{Sch}}(L)$$
-  (expressed as a fraction of the total flux).
+
+At baseline spatial frequency $L$ (in $\text{G}\lambda$), visibility amplitude is normalized to the zero-baseline total flux $V(0) \equiv V_0$:
+
+$$
+A(L) = \frac{|V(L)|}{V(0)}
+$$
+
+expressing $A(L)$ as a fraction of the total flux.
+
+The signed visibility difference between the two spacetimes is:
+
+$$
+D(L) = A_{\text{JMN1}}(L) - A_{\text{Sch}}(L)
+$$
+
+representing the model contrast as a fraction of the total flux.
 
 #### 3. Guaranteed Difference $D_{\text{lo}}(L)$
-- To ensure distinguishability holds across every allowed taper, the **guaranteed difference** $D_{\text{lo}}(L)$ is defined as the smallest magnitude $|D(L)|$ over all allowed tapers, and is **set strictly to 0 where tapers disagree on the sign of $D(L)$**:
-  $$D_{\text{lo}}(L) = \begin{cases} \min_{(b_0, b_1)} |D(L)|, & \text{if all allowed tapers agree on the sign of } D(L) \\ 0, & \text{if tapers disagree on the sign of } D(L) \end{cases}$$
-  *Physical rationale:* Because allowed tapers form a continuous 1D family and $D(L)$ varies smoothly along it, whenever $D(L)$ changes sign across tapers, there exists an intermediate allowed taper where $D(L) = 0$. Hence, no distinction is guaranteed at that baseline.
-- **$D_{\text{lo,max}}$:** The largest guaranteed difference across all baselines, $D_{\text{lo,max}} \equiv \max_L D_{\text{lo}}(L)$, occurring at the optimal baseline $L_{\text{best}}$.
+
+To ensure distinguishability holds across every allowed taper, the **guaranteed difference** $D_{\text{lo}}(L)$ is defined as the smallest magnitude $|D(L)|$ over all allowed tapers, and is set strictly to zero wherever tapers disagree on the sign of $D(L)$:
+
+$$
+D_{\text{lo}}(L) = \begin{cases}
+\min_{(b_0, b_1)} |D(L)|, & \text{if all allowed tapers agree on the sign of } D(L) \\
+0, & \text{if tapers disagree on the sign of } D(L)
+\end{cases}
+$$
+
+*Physical rationale:* Because allowed tapers form a continuous 1D family and $D(L)$ varies smoothly along it, whenever $D(L)$ changes sign across tapers, there exists an intermediate allowed taper where $D(L) = 0$. Hence, no distinction is guaranteed at that baseline.
+
+- **Peak guaranteed difference ($D_{\text{lo,max}}$):** The largest guaranteed difference across all baselines, $D_{\text{lo,max}} \equiv \max_L D_{\text{lo}}(L)$, occurring at the optimal baseline $L_{\text{best}}$.
 
 #### 4. Instrument Precision & Detection Rule
-- Instrumental measurement error for a single visibility ($1\sigma$) is expressed as a fraction of total flux $V_0$:
-  $$\epsilon = \frac{\sigma}{V_0} \quad \Longleftrightarrow \quad \sigma = \epsilon \cdot V_0$$
-  (for Sgr A\*, $V_0 \approx 2.2\ \text{Jy}$, so $\epsilon = 10^{-4}$ corresponds to $\sigma \approx 0.22\ \text{mJy}$).
-- A difference is detected at baseline $L$ at signal-to-noise ratio $\Psi \ge \Psi_{\text{th}} = 3$ ($3\sigma$ threshold) if:
-  $$\epsilon \le \epsilon_{\text{req}}(L) \equiv \frac{D_{\text{lo}}(L)}{\Psi_{\text{th}}}$$
-  *(Note: because $D_{\text{lo}}(L)$ is already normalized as a fraction of total flux, no additional $V_0$ enters the denominator.)*
-- Only instrument thermal noise is included in the requirement $\epsilon_{\text{req}}(L)$. Source noise (interstellar scattering, intrinsic source variability) sets an additional context floor $D_{\text{floor}}$ evaluated for comparison against empirical EHT 2017 observational noise $\sigma_{\text{obs}}(L)$ obtained via Gaussian Process regression.
+
+Instrumental measurement error for a single visibility ($1\sigma$) is expressed as a fraction of total flux $V_0$:
+
+$$
+\epsilon = \frac{\sigma}{V_0} \quad \Longleftrightarrow \quad \sigma = \epsilon \cdot V_0
+$$
+
+For Sgr A\* ($V_0 \approx 2.2\ \text{Jy}$), a fractional precision of $\epsilon = 10^{-4}$ corresponds to an observational sensitivity of $\sigma \approx 0.22\ \text{mJy}$.
+
+A difference between the two spacetimes is detected at baseline $L$ at signal-to-noise ratio $\Psi \ge \Psi_{\text{th}} = 3$ ($3\sigma$ threshold) if:
+
+$$
+\epsilon \le \epsilon_{\text{req}}(L) \equiv \frac{D_{\text{lo}}(L)}{\Psi_{\text{th}}}
+$$
+
+*(Note: because $D_{\text{lo}}(L)$ is already normalized as a fraction of total flux, no additional $V_0$ enters the denominator.)*
+
+Only instrument thermal noise is included in the requirement $\epsilon_{\text{req}}(L)$. Source noise (interstellar scattering, intrinsic source variability) sets an additional context floor $D_{\text{floor}}$, evaluated for comparison against empirical EHT 2017 observational noise $\sigma_{\text{obs}}(L)$ obtained via Gaussian Process regression.
 
 #### 5. Baseline Detection Windows & Sensitivity Benchmarks
+
 - **Detection Window $\mathcal{W}(\epsilon)$:** The set of baselines $L \le 10\ \text{G}\lambda$ satisfying $\epsilon \le \epsilon_{\text{req}}(L)$, with total width $W(\epsilon)$. A smaller error $\epsilon$ (better instrument) opens a wider baseline window. Windows often feature disjoint segments separated by visibility nulls where $D_{\text{lo}}(L)$ drops.
 - **Widest Reachable Window ($W_{\text{best}}$):** For an idealized state-of-the-art instrument with precision limit $\epsilon_{\text{min}} = 10^{-6}$, the widest reachable window is $W_{\text{best}} \equiv W(\epsilon_{\text{min}})$.
-- **$\epsilon_1$ (First Detection):** Instrument error needed for a first detection, achieved exclusively on the single best baseline $L_{\text{best}}$:
-  $$\epsilon_1 = \frac{D_{\text{lo,max}}}{\Psi_{\text{th}}} = \max_L \epsilon_{\text{req}}(L)$$
-- **$\epsilon_{50}$:** Largest error whose window covers at least 50% of the widest reachable window ($W(\epsilon) \ge 0.5\, W_{\text{best}}$), with baseline span $L(\epsilon_{50})$.
-- **$\epsilon_{90}$:** Largest error whose window covers at least 90% of the widest reachable window ($W(\epsilon) \ge 0.9\, W_{\text{best}}$), with baseline span $L(\epsilon_{90})$.
+- **First Detection Error ($\epsilon_1$):** Instrument error needed for a first detection, achieved exclusively on the single best baseline $L_{\text{best}}$: $\epsilon_1 = D_{\text{lo,max}} / \Psi_{\text{th}} = \max_L \epsilon_{\text{req}}(L)$.
+- **50% Window Error ($\epsilon_{50}$):** Largest error whose window covers at least 50% of the widest reachable window ($W(\epsilon) \ge 0.5\, W_{\text{best}}$), with baseline span $L(\epsilon_{50})$.
+- **90% Window Error ($\epsilon_{90}$):** Largest error whose window covers at least 90% of the widest reachable window ($W(\epsilon) \ge 0.9\, W_{\text{best}}$), with baseline span $L(\epsilon_{90})$.
 
 #### 6. Common Baseline Ranges (All 18 Cases)
-- A baseline is **common** if it lies inside the detection window of **every single case** out of all 18 cases (intersection of windows). In these common bands, the two spacetimes can be told apart irrespective of the emissivity model and inner accretion cut-off.
-- $\epsilon_{\text{needed}}$ is the minimum precision required across all cases (governed by the most demanding case, $em.2, R_{\text{in}} = 2M$):
-  - **Common window at $\epsilon_{50}$:** $1.43\text{--}2.34$, $2.55\text{--}3.12$, and $5.94\text{--}6.23\ \text{G}\lambda$ (total width $1.80\ \text{G}\lambda$), requiring $\epsilon \le 1.64 \times 10^{-5}$ ($\sigma \le 0.036\ \text{mJy}$ at $V_0 = 2.2\ \text{Jy}$).
-  - **Common window at $\epsilon_{90}$:** $0.64\text{--}2.34$, $2.49\text{--}3.57$, $4.75\text{--}5.23$, $5.93\text{--}6.67$, and $9.38\text{--}9.49\ \text{G}\lambda$ (total width $4.16\ \text{G}\lambda$), requiring $\epsilon \le 4.29 \times 10^{-6}$ ($\sigma \le 0.00943\ \text{mJy}$ at $V_0 = 2.2\ \text{Jy}$).
-  - **Universal Optimal Baseline:** $L^* = 2.64\ \text{G}\lambda$, where an instrument with precision $\epsilon \le 3.22 \times 10^{-5}$ ($\sigma \le 0.0708\ \text{mJy}$) achieves detection for all 18 cases simultaneously ($\epsilon^* = \max_L \min_{\text{cases}} \epsilon_{\text{req}}(L)$).
+
+A baseline is **common** if it lies inside the detection window of **every single case** out of all 18 cases (intersection of windows). In these common bands, the two spacetimes can be told apart irrespective of the emissivity model and inner accretion cut-off.
+
+The required instrument precision $\epsilon_{\text{needed}}$ across all 18 cases is governed by the most demanding case (emissivity model `em.2` with inner cutoff $R_{\text{in}} = 2M$):
+
+- **Common window at $\epsilon_{50}$:** $1.43\text{--}2.34$, $2.55\text{--}3.12$, and $5.94\text{--}6.23\ \text{G}\lambda$ (total width $1.80\ \text{G}\lambda$), requiring precision $\epsilon \le 1.64 \times 10^{-5}$ ($\sigma \le 0.036\ \text{mJy}$ at $V_0 = 2.2\ \text{Jy}$).
+- **Common window at $\epsilon_{90}$:** $0.64\text{--}2.34$, $2.49\text{--}3.57$, $4.75\text{--}5.23$, $5.93\text{--}6.67$, and $9.38\text{--}9.49\ \text{G}\lambda$ (total width $4.16\ \text{G}\lambda$), requiring precision $\epsilon \le 4.29 \times 10^{-6}$ ($\sigma \le 0.00943\ \text{mJy}$ at $V_0 = 2.2\ \text{Jy}$).
+- **Universal Optimal Baseline ($L^*$):** At $L^* = 2.64\ \text{G}\lambda$, an instrument with precision $\epsilon \le 3.22 \times 10^{-5}$ ($\sigma \le 0.0708\ \text{mJy}$) achieves detection for all 18 cases simultaneously:
+
+$$
+\epsilon^* = \max_L \min_{\text{cases}} \epsilon_{\text{req}}(L)
+$$
 
 ---
 
@@ -367,7 +415,7 @@ Figures included in the main Letters manuscript:
 | Script / Notebook | Paper Figure | Focus & Description | Output Artifact |
 | :--- | :--- | :--- | :--- |
 | **`Figure_1.ipynb`** | **Figure 1** | Multi-resolution shadow ray-tracing comparison and numerical grid convergence ($1000 \times 1000$ vs higher resolutions) | Schematic layout |
-| **`Figure_2.ipynb`** | **Figure 2** | 2D relative intensity difference maps $\Delta I / I_{\text{Sch}}$ (pizza-slice plots) and 1D radial cross-sections between JMN-1 NS ($M_0 = 0.7$) and Schwarzschild BH for compact cutoffs $R_{\text{in}} \in \{2.0, 3.0\}\ GM/c^2$ across emission models $em.1$, $em.2$, $em.3$ | `generated_paper_figures/diff_partI.pdf` |
+| **`Figure_2.ipynb`** | **Figure 2** | 2D relative intensity difference maps $\Delta I / I_{\text{Sch}}$ (pizza-slice plots) and 1D radial cross-sections between JMN-1 NS ($M_0 = 0.7$) and Schwarzschild BH for compact cutoffs $R_{\text{in}} \in \{2.0, 3.0\}\ GM/c^2$ across emission models `em.1`, `em.2`, `em.3` | `generated_paper_figures/diff_partI.pdf` |
 | **`Figure_3_S4.py`** | **Figure 3** | Comprehensive 4-panel sensitivity analysis figure: (a) visibility amplitude bands with $(b_0, b_1)$ taper family, (b) model difference $|D(L)|$ against GP EHT observational error $\sigma_{\text{obs}}(L)$, (c) instrument requirement $\epsilon_{\text{req}}(L)$ and detection windows, (d) summary box-plots of required fractional accuracy across all 18 cases | `generated_paper_figures/sensitivity_all_cases.pdf`<br>`generated_paper_figures/sensitivity_all_cases.png` |
 
 ---
@@ -378,7 +426,7 @@ Figures included in the Supplementary Information accompanying the main Letters 
 
 | Script / Notebook | Supplementary Figure | Focus & Description | Output Artifact |
 | :--- | :--- | :--- | :--- |
-| **`Figure_S1.ipynb`** | **Figure S1** | Extended 2D relative intensity difference maps and radial profiles between JMN-1 NS and Schwarzschild BH for extended accretion cutoffs $R_{\text{in}} \in \{3.6, 5.0, 6.0\}\ GM/c^2$ across emission models $em.1$, $em.2$, $em.3$ | `generated_paper_figures/diff_PartII.pdf` |
+| **`Figure_S1.ipynb`** | **Figure S1** | Extended 2D relative intensity difference maps and radial profiles between JMN-1 NS and Schwarzschild BH for extended accretion cutoffs $R_{\text{in}} \in \{3.6, 5.0, 6.0\}\ GM/c^2$ across emission models `em.1`, `em.2`, `em.3` | `generated_paper_figures/diff_PartII.pdf` |
 | **`Figure_S2.ipynb`** | **Figure S2** | Systematic 9-panel 1D radial intensity difference cross-sections $\Delta I(b) = I_{\text{JMN1}}(b) - I_{\text{Sch}}(b)$ across $M_0$ variations and emission models for compact accretion boundaries $R_{\text{in}} \in \{2.0, 3.0, 3.6\}\ GM/c^2$ | `generated_paper_figures/lineplots_diff_label1.pdf` |
 | **`Figure_S3.ipynb`** | **Figure S3** | Systematic 9-panel 1D radial intensity difference cross-sections $\Delta I(b)$ across $M_0$ variations and emission models for extended accretion boundaries $R_{\text{in}} \in \{3.8, 5.0, 6.0\}\ GM/c^2$ | `generated_paper_figures/lineplots_diff_label2.pdf` |
 | **`Figure_3_S4.py`** | **Figure S4** | Baseline detection window strip chart across all 18 astrophysical cases: visualizes $W(\epsilon)$ for $\epsilon_{50}$ and $\epsilon_{90}$ with common baseline detection regimes highlighted | `generated_paper_figures/windows_all_cases.pdf`<br>`generated_paper_figures/windows_all_cases.png` |
