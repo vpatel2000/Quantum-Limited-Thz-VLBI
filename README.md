@@ -89,13 +89,53 @@ where $q = \sqrt{u^2 + v^2}$ represents the baseline spatial frequency (measured
 
 ### Size Matching & Sensitivity Framework
 
-To eliminate trivial size mismatches when comparing black holes and naked singularities:
-- A smooth $(b_0, b_1)$ taper is applied to calibrate equivalent source angular size $\theta_{\text{eq}} \approx 60\ \mu\text{as}$ (consistent with EHT Sgr A\* observations).
-- The difference signal $D(q) = |V_{\text{JMN1}}(q) - V_{\text{Sch}}(q)|$ is evaluated against observational noise $\sigma_{\text{obs}}(q)$ determined from EHT 2017 visibility measurements via Gaussian Process regression.
-- The required fractional instrumental precision is defined by:
-  $$\epsilon_{\text{req}}(L) = \frac{D_{\text{lo}}(L)}{\Psi_{\text{th}} V_0}$$
-  where $\Psi_{\text{th}}$ is the required detection significance threshold ($3\sigma$ / $\Psi_{\text{th}} = 3$) and $D_{\text{lo}}(L)$ is the conservative lower envelope over the taper family.
-- Detection baseline windows $W(\epsilon)$ identify the baseline ranges where $\epsilon_{\text{req}}(L) \ge \epsilon$, finding common baseline bands across all 18 astrophysical parameter combinations.
+To address the core observational question: **how small must the measurement error of a Terahertz interferometer be to distinguish a Schwarzschild black hole from a JMN-1 naked singularity in the visibilities of Sgr A\*, and on which baselines?**
+
+The pipeline evaluates 18 astrophysical model cases ($3\ \text{emissivity models } \text{EM} \in \{1, 2, 3\} \times 6\ \text{inner accretion edges } R_{\text{in}} \in \{2.0, 3.0, 3.6, 3.8, 5.0, 6.0\}\,M$) using the following rigorous definitions and detection criteria (see [`generated_paper_figures/cases/summary_table.txt`](generated_paper_figures/cases/summary_table.txt)):
+
+#### 1. Set-up & Allowed Tapers
+- Both spacetimes are ray-traced for the identical Bondi-Michel accretion flow; each case fixes the emissivity model ($\text{EM}$) and the Schwarzschild inner accretion edge $R_{\text{in}}$ (the JMN-1 image does not use $R_{\text{in}}$).
+- The raw intensity images are multiplied by a smooth outer cut-off (taper) from impact parameter $b_0$ to $b_1$.
+- Every pair $(b_0, b_1)$ that makes the Schwarzschild image match the target equivalent Gaussian source size $\theta_{\text{eq}} = 60\ \mu\text{as}$ (consistent with EHT Sgr A\* observations) is retained. These form the family of **"allowed tapers"**.
+- All subsequent sensitivity and detection results hold conservatively for **all** allowed tapers.
+
+#### 2. Visibility Amplitudes & Spacetime Difference
+- At baseline length $L$ (in $\text{G}\lambda$), visibility amplitude is normalized to the zero-baseline total flux:
+  $$A(L) = \frac{|V(L)|}{V(0)}$$
+  expressing $A(L)$ as a fraction of the total flux $V_0$.
+- The signed visibility difference between the two spacetimes is:
+  $$D(L) = A_{\text{JMN1}}(L) - A_{\text{Sch}}(L)$$
+  (expressed as a fraction of the total flux).
+
+#### 3. Guaranteed Difference $D_{\text{lo}}(L)$
+- To ensure distinguishability holds across every allowed taper, the **guaranteed difference** $D_{\text{lo}}(L)$ is defined as the smallest magnitude $|D(L)|$ over all allowed tapers, and is **set strictly to 0 where tapers disagree on the sign of $D(L)$**:
+  $$D_{\text{lo}}(L) = \begin{cases} \min_{(b_0, b_1)} |D(L)|, & \text{if all allowed tapers agree on the sign of } D(L) \\ 0, & \text{if tapers disagree on the sign of } D(L) \end{cases}$$
+  *Physical rationale:* Because allowed tapers form a continuous 1D family and $D(L)$ varies smoothly along it, whenever $D(L)$ changes sign across tapers, there exists an intermediate allowed taper where $D(L) = 0$. Hence, no distinction is guaranteed at that baseline.
+- **$D_{\text{lo,max}}$:** The largest guaranteed difference across all baselines, $D_{\text{lo,max}} \equiv \max_L D_{\text{lo}}(L)$, occurring at the optimal baseline $L_{\text{best}}$.
+
+#### 4. Instrument Precision & Detection Rule
+- Instrumental measurement error for a single visibility ($1\sigma$) is expressed as a fraction of total flux $V_0$:
+  $$\epsilon = \frac{\sigma}{V_0} \quad \Longleftrightarrow \quad \sigma = \epsilon \cdot V_0$$
+  (for Sgr A\*, $V_0 \approx 2.2\ \text{Jy}$, so $\epsilon = 10^{-4}$ corresponds to $\sigma \approx 0.22\ \text{mJy}$).
+- A difference is detected at baseline $L$ at signal-to-noise ratio $\Psi \ge \Psi_{\text{th}} = 3$ ($3\sigma$ threshold) if:
+  $$\epsilon \le \epsilon_{\text{req}}(L) \equiv \frac{D_{\text{lo}}(L)}{\Psi_{\text{th}}}$$
+  *(Note: because $D_{\text{lo}}(L)$ is already normalized as a fraction of total flux, no additional $V_0$ enters the denominator.)*
+- Only instrument thermal noise is included in the requirement $\epsilon_{\text{req}}(L)$. Source noise (interstellar scattering, intrinsic source variability) sets an additional context floor $D_{\text{floor}}$ evaluated for comparison against empirical EHT 2017 observational noise $\sigma_{\text{obs}}(L)$ obtained via Gaussian Process regression.
+
+#### 5. Baseline Detection Windows & Sensitivity Benchmarks
+- **Detection Window $\mathcal{W}(\epsilon)$:** The set of baselines $L \le 10\ \text{G}\lambda$ satisfying $\epsilon \le \epsilon_{\text{req}}(L)$, with total width $W(\epsilon)$. A smaller error $\epsilon$ (better instrument) opens a wider baseline window. Windows often feature disjoint segments separated by visibility nulls where $D_{\text{lo}}(L)$ drops.
+- **Widest Reachable Window ($W_{\text{best}}$):** For an idealized state-of-the-art instrument with precision limit $\epsilon_{\text{min}} = 10^{-6}$, the widest reachable window is $W_{\text{best}} \equiv W(\epsilon_{\text{min}})$.
+- **$\epsilon_1$ (First Detection):** Instrument error needed for a first detection, achieved exclusively on the single best baseline $L_{\text{best}}$:
+  $$\epsilon_1 = \frac{D_{\text{lo,max}}}{\Psi_{\text{th}}} = \max_L \epsilon_{\text{req}}(L)$$
+- **$\epsilon_{50}$:** Largest error whose window covers at least 50% of the widest reachable window ($W(\epsilon) \ge 0.5\, W_{\text{best}}$), with baseline span $L(\epsilon_{50})$.
+- **$\epsilon_{90}$:** Largest error whose window covers at least 90% of the widest reachable window ($W(\epsilon) \ge 0.9\, W_{\text{best}}$), with baseline span $L(\epsilon_{90})$.
+
+#### 6. Common Baseline Ranges (All 18 Cases)
+- A baseline is **common** if it lies inside the detection window of **every single case** out of all 18 cases (intersection of windows). In these common bands, the two spacetimes can be told apart irrespective of the emissivity model and inner accretion cut-off.
+- $\epsilon_{\text{needed}}$ is the minimum precision required across all cases (governed by the most demanding case, $em.2, R_{\text{in}} = 2M$):
+  - **Common window at $\epsilon_{50}$:** $1.43\text{--}2.34$, $2.55\text{--}3.12$, and $5.94\text{--}6.23\ \text{G}\lambda$ (total width $1.80\ \text{G}\lambda$), requiring $\epsilon \le 1.64 \times 10^{-5}$ ($\sigma \le 0.036\ \text{mJy}$ at $V_0 = 2.2\ \text{Jy}$).
+  - **Common window at $\epsilon_{90}$:** $0.64\text{--}2.34$, $2.49\text{--}3.57$, $4.75\text{--}5.23$, $5.93\text{--}6.67$, and $9.38\text{--}9.49\ \text{G}\lambda$ (total width $4.16\ \text{G}\lambda$), requiring $\epsilon \le 4.29 \times 10^{-6}$ ($\sigma \le 0.00943\ \text{mJy}$ at $V_0 = 2.2\ \text{Jy}$).
+  - **Universal Optimal Baseline:** $L^* = 2.64\ \text{G}\lambda$, where an instrument with precision $\epsilon \le 3.22 \times 10^{-5}$ ($\sigma \le 0.0708\ \text{mJy}$) achieves detection for all 18 cases simultaneously ($\epsilon^* = \max_L \min_{\text{cases}} \epsilon_{\text{req}}(L)$).
 
 ---
 
@@ -185,8 +225,8 @@ To eliminate trivial size mismatches when comparing black holes and naked singul
 │
 ├── generated_paper_figures/            # Publication-ready vector figures (PDF/PNG) & case outputs
 │   ├── cases/                          # Individual results for all 18 cases (emX_rinY)
-│   ├── summary_table.txt               # Plaintext summary table of sensitivity and common windows
-│   ├── summary_table.tex               # LaTeX summary table for the manuscript
+│   │   ├── summary_table.txt           # Plaintext summary table of sensitivity and common windows
+│   │   └── summary_table.tex           # LaTeX summary table for the manuscript
 │   ├── sensitivity_all_cases.pdf       # Main Manuscript Figure 3
 │   ├── windows_all_cases.pdf           # Supplementary Paper Figure S4
 │   ├── diff_partI.pdf                  # Main Manuscript Figure 2
@@ -304,7 +344,7 @@ python Figure_3_S4.py
   - `b0_b1_solutions.txt`: Computed taper curve pairs.
   - `data.npz`: Saved visibility difference arrays and GP observational noise bands.
 - Global outputs:
-  - `generated_paper_figures/summary_table.txt` & `.tex`: Full summary table across all cases with identified common baseline windows.
+  - `generated_paper_figures/cases/summary_table.txt` & `.tex`: Full summary table across all cases with identified common baseline windows.
   - `generated_paper_figures/sensitivity_all_cases.pdf` (Figure 3 of the main paper).
   - `generated_paper_figures/windows_all_cases.pdf` (Figure S4 of the supplementary paper).
 
