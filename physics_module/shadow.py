@@ -228,7 +228,7 @@ class Shadow:
         # self.b2 = self.limit + (self.b_crit.value-self.limit)*np.linspace(0, 1, self.n_rays)**0.5
 
         val3, _ = quad(
-                self._intensity_red_sch, max(self.rin,3+1e-11), self.D, args=(self.b,), points=[1,10,1e2,1e3,1e4,1e5,1e6], limit = 200, epsrel = 1e-12, epsabs = 1e-12
+                self._intensity_red_sch, max(self.rin,3+1e-6), self.D, args=(self.b,), points=[1,10,1e2,1e3,1e4,1e5,1e6], limit = 200, epsrel = 1e-12, epsabs = 1e-12
             )  # Photon sphere radius is 3M. AT PS integral value shoots to infinity. Hence delta = 1e-11 is added
         
         return val3

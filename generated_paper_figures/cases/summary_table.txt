@@ -1,0 +1,95 @@
+# summary  theta_eq = 60 μas, Psi_th = 3, eps = sigma/V0, eps_f: fraction f of the widest window W(eps_min = 1e-06), k_max = 10 Gλ
+# 18 of 18 cases done; written 2026-10-25 21:48
+#
+# HOW TO READ THIS TABLE
+# ======================
+# Question: how small must the measurement error of a Terahertz interferometer be to
+# tell a Schwarzschild black hole from a JMN-1 naked singularity in the visibilities
+# of Sgr A*, and on which baselines? One row = one model case.
+#
+# Set-up
+#   * Each case fixes the emissivity model (EM) and the inner edge of the Schwarzschild
+#     emission (R_in). Both spacetimes are ray-traced for the same accretion flow.
+#   * The images are multiplied by a smooth cut-off (taper) from b0 to b1. Every pair
+#     (b0, b1) that makes the Schwarzschild image 60 μas in size (equivalent
+#     Gaussian size theta_eq) is kept; these are the "allowed tapers". Results below
+#     hold for ALL of them.
+#   * Visibility V(L) at baseline L (in Gλ); amplitude A(L) = |V(L)| / V(0), i.e. a
+#     fraction of the total flux.
+#
+# Detection rule
+#   * Difference of the two spacetimes:  D(L) = A_JMN1(L) - A_Sch(L).
+#   * Guaranteed difference D_lo(L): the smallest |D(L)| over all allowed tapers;
+#     set to 0 where the tapers disagree on the sign of D (then some taper gives D = 0).
+#   * eps = sigma / V0: error of ONE visibility (1 sigma) as a fraction of the total
+#     flux V0. In Jy: sigma = eps * V0 (Sgr A*: V0 = 2.2 Jy).
+#   * Detected at L (signal-to-noise Psi >= Psi_th = 3) if
+#         eps <= eps_req(L) = D_lo(L) / Psi_th
+#   * Window at eps: all baselines L <= 10 Gλ that satisfy this. A smaller
+#     eps opens a wider window. W(eps) = total width of the window.
+#   * The best instrument assumed possible has eps_min = 1e-06; its window is the
+#     widest reachable, W_best = W(eps_min).
+#   * Only instrument noise is included here. Source noise (interstellar scattering,
+#     variability) is discussed in each case's report.txt, section [source noise context].
+#
+# Columns
+#   EM                   emissivity model (1, 2, 3)
+#   R_in                 inner edge of the Schwarzschild emission (M);
+#                        the JMN-1 image does not use it
+#   D_lo,max             largest guaranteed difference, max over L of D_lo(L)
+#                        (fraction of total flux)
+#   L_best               baseline where D_lo,max occurs (Gλ)
+#   eps_1                error needed for a FIRST detection, on the best
+#                        baseline only: eps_1 = D_lo,max / Psi_th
+#   eps_50               largest eps whose window covers 50% of W_best
+#   L(eps_50)            smallest to largest baseline in that window (Gλ)
+#   eps_90               largest eps whose window covers 90% of W_best
+#                        (smaller than eps_50)
+#   L(eps_90)            smallest to largest baseline in that window (Gλ)
+#   segments at eps_50   the separate pieces of the eps_50 window (Gλ). Gaps
+#                        between pieces are baselines where D_lo is too small,
+#                        mostly near the visibility nulls; the min-max range
+#                        L(eps_50) hides them.
+#
+# Reading a row: an instrument with eps = eps_1 just detects the difference at L_best;
+# eps_50 and eps_90 show how much better it must be to cover half or 90% of the
+# baselines where detection is possible at all.
+#
+ EM  R_in  D_lo,max L_best     eps_1    eps_50   L(eps_50)    eps_90   L(eps_90)   segments at eps_50
+#---------------------------------------------------------------------------------------------------------------
+  1     2  4.80e-03   2.59  1.60e-03  5.79e-04   1.07-7.32  1.01e-04  0.42-10.00   1.07-2.40, 2.46-4.04, 5.32-5.76, 5.94-7.32
+  1     3  5.35e-03   2.55  1.78e-03  7.21e-04  1.13-10.00  1.22e-04  0.43-10.00   1.13-2.40, 2.46-3.87, 5.11-5.72, 5.91-7.14, 9.81-10.00
+  1   3.6  2.43e-02   2.49  8.09e-03  3.74e-03  1.20-10.00  6.15e-04  0.45-10.00   1.20-2.39, 2.47-3.66, 4.86-5.60, 5.89-6.87, 9.07-9.47, 9.84-10.00
+  1   3.8  3.21e-02   2.49  1.07e-02  5.18e-03  1.23-10.00  8.05e-04  0.45-10.00   1.23-2.39, 2.47-3.60, 4.81-5.56, 5.88-6.81, 8.86-9.40, 9.85-10.00
+  1     5  8.29e-02   2.33  2.76e-02  1.35e-02   1.22-9.74  2.18e-03  0.45-10.00   1.22-2.38, 2.51-3.48, 4.51-5.41, 5.82-6.67, 7.98-8.67, 9.64-9.74
+  1     6  1.19e-01   5.25  3.97e-02  1.80e-02   1.19-8.40  2.93e-03  0.45-10.00   1.19-2.38, 2.55-3.43, 4.40-5.39, 5.83-6.55, 7.62-8.40
+  3     2  4.40e-04   2.64  1.47e-04  6.60e-05   1.25-7.09  1.24e-05  0.50-10.00   1.25-2.35, 2.39-3.89, 5.09-5.33, 5.54-7.09
+  3     3  2.13e-03   2.64  7.11e-04  3.10e-04   1.23-7.10  5.09e-05  0.46-10.00   1.23-2.35, 2.39-3.91, 5.08-5.33, 5.54-7.10
+  3   3.6  7.69e-03   2.55  2.56e-03  1.32e-03   1.32-9.69  2.11e-04  0.49-10.00   1.32-2.35, 2.40-3.66, 4.88-5.32, 5.54-6.86, 9.28-9.69
+  3   3.8  1.05e-02   2.53  3.51e-03  1.84e-03   1.33-9.76  2.94e-04  0.48-10.00   1.33-2.35, 2.40-3.60, 4.80-5.32, 5.55-6.81, 9.28-9.76
+  3     5  3.67e-02   5.61  1.22e-02  6.49e-03   1.34-9.57  1.06e-03  0.49-10.00   1.34-2.35, 2.43-3.37, 4.52-5.30, 5.56-6.53, 7.86-8.32, 9.21-9.57
+  3     6  5.99e-02   5.23  2.00e-02  9.56e-03   1.27-9.31  1.50e-03   0.46-9.92   1.27-2.35, 2.45-3.28, 4.34-5.29, 5.58-6.37, 7.47-8.24, 9.22-9.31
+  2     2  9.65e-05   2.64  3.22e-05  1.64e-05   1.35-7.00  4.29e-06  0.64-10.00   1.35-2.34, 2.38-3.80, 5.09-5.23, 5.39-7.00
+  2     3  5.71e-04   2.64  1.90e-04  9.04e-05   1.30-7.04  1.66e-05  0.52-10.00   1.30-2.34, 2.38-3.85, 5.06-5.23, 5.40-7.04
+  2   3.6  2.42e-03   2.55  8.07e-04  4.68e-04   1.43-9.59  7.25e-05  0.51-10.00   1.43-2.34, 2.39-3.56, 4.89-5.23, 5.40-6.78, 8.98-9.59
+  2   3.8  3.46e-03   2.52  1.15e-03  6.83e-04   1.43-9.64  1.05e-04  0.51-10.00   1.43-2.34, 2.39-3.50, 4.82-5.23, 5.40-6.73, 8.97-9.64
+  2     5  1.54e-02   5.45  5.12e-03  2.78e-03   1.42-9.48  4.80e-04  0.53-10.00   1.42-2.34, 2.40-3.25, 4.48-5.23, 5.41-6.42, 7.75-8.14, 8.93-9.48
+  2     6  2.73e-02   5.19  9.09e-03  4.47e-03   1.35-9.15  6.05e-04   0.44-9.79   1.35-2.34, 2.41-3.12, 4.26-5.22, 5.42-6.23, 7.36-8.11, 8.92-9.15
+#
+# COMMON BASELINE RANGES (all 18 finished cases)
+# ===========================================
+# A baseline is 'common' if it lies inside the window of EVERY case (intersection
+# of the windows). There the two spacetimes can be told apart whatever the
+# emissivity model and inner cut-off. eps_needed = smallest eps_f over the cases:
+# an instrument this good opens the window of every case, so it covers the whole
+# common range.
+#
+#   common window at eps_50  : 1.43-2.34, 2.55-3.12, 5.94-6.23 Gλ   (total 1.80 Gλ)
+#   eps_needed for it        : 1.64e-05  (sigma 0.036 mJy at V0 = 2.2 Jy; set by case em.2, R_in = 2)
+#   common window at eps_90  : 0.64-2.34, 2.49-3.57, 4.75-5.23, 5.93-6.67, 9.38-9.49 Gλ   (total 4.16 Gλ)
+#   eps_needed for it        : 4.29e-06  (sigma 0.00943 mJy at V0 = 2.2 Jy; set by case em.2, R_in = 2)
+#
+#   best baseline for all cases at once: L* = 2.64 Gλ; there eps <= 3.22e-05
+#   (sigma 0.0708 mJy) detects the difference in every case
+#   (eps_star = max over L of the smallest eps_req(L) over the cases).
+#

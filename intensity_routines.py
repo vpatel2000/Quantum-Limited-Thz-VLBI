@@ -1038,8 +1038,8 @@ def intensity_profile_diff_for_M0_variation(ax,i,k, em, shadowR3 = None, r_cut =
             ncol = 1,
             columnspacing = 1,
             loc = 'upper right',
-            bbox_to_anchor = (0.98,0.92),
-            fontsize = 14)
+            bbox_to_anchor = (0.97,0.92),
+            fontsize = 12)
         
     gamma = m0/(1-m0)  
     if default:

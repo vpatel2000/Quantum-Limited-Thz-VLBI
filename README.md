@@ -14,12 +14,13 @@ This repository provides an open-source, high-performance general relativistic r
 
 Using numerical integration of null geodesics and **optically thin Bondi-Michel spherical accretion flows**, the codebase simulates:
 1. **Pixel-wise 2D intensity shadow maps** and **1D radial intensity cross-sections** for the **Schwarzschild black hole (BH)** and the **Joshi-Malafarina-Narayan (JMN-1) naked singularity (NS)**.
-2. **Complex interferometric visibility profiles** ($V(u, v)$, visibility amplitudes, and relative phases) corresponding to 230 GHz Terahertz VLBI observations with the **Event Horizon Telescope (EHT)** across baselines up to $10\ \text{G}\lambda$.
-3. Direct comparison against public **EHT 2017 Sagittarius A\* (Sgr A\*) calibrated visibility data** (EHTC May 2022 data release).
-4. Exploration of the **$M_0 < 2/3$ "full-moon" shadow regime** in the JMN-1 spacetime where no photon sphere is formed.
-5. A comprehensive **image processing and statistical comparison module** computing error-based (MSE, RMSE, PSNR), perceptual (SSIM), and information-theoretic metrics alongside hierarchical clustermaps.
+2. **Complex interferometric visibility profiles** ($V(u, v)$, visibility amplitudes $|V(q)|$, and relative phases) corresponding to 230 GHz Terahertz VLBI observations with the **Event Horizon Telescope (EHT)** across baselines up to $10\ \text{G}\lambda$.
+3. **Observational error modeling and sensitivity benchmarks** derived from empirical EHT 2017 Sagittarius A\* (Sgr A\*) calibrated data via Gaussian Process regression, determining the instrumental precision required to distinguish black holes from naked singularities.
+4. **$(b_0, b_1)$ taper curves** matching equivalent source size between models ($\theta_{\text{eq}} \approx 60\ \mu\text{as}$) to ensure rigorous, fair astrophysical comparisons.
+5. Exploration of the **$M_0 < 2/3$ "full-moon" shadow regime** in the JMN-1 spacetime where no photon sphere is formed.
+6. A comprehensive **image processing and statistical comparison module** computing error-based (MSE, RMSE, PSNR), perceptual (SSIM), and information-theoretic metrics alongside hierarchical clustermaps.
 
-The framework is modular, scalable via Python multiprocessing, and readily extensible to arbitrary static, spherically symmetric spacetimes and accretion geometries.
+The codebase is organized into **Main Manuscript Figures** (`Figure_*.ipynb` and `Figure_3_S4.py`), **Supplementary Paper Figures** (`Figure_S*.ipynb` and `Figure_3_S4.py`), and **Archived / Exploratory Notebooks** (`Figure_X*.ipynb`, not currently used in the paper).
 
 ---
 
@@ -30,6 +31,7 @@ The framework is modular, scalable via Python multiprocessing, and readily exten
   - [Spacetime Metrics](#spacetime-metrics)
   - [Accretion & Emission Models](#accretion--emission-models)
   - [Interferometric Visibilities](#interferometric-visibilities)
+  - [Size Matching & Sensitivity Framework](#size-matching--sensitivity-framework)
 - [Key Features](#-key-features)
 - [Repository Structure](#-repository-structure)
 - [Installation & Setup](#-installation--setup)
@@ -38,10 +40,14 @@ The framework is modular, scalable via Python multiprocessing, and readily exten
 - [Quickstart & Workflow](#-quickstart--workflow)
   - [1. Centralized Configuration](#1-centralized-configuration)
   - [2. Ray-Tracing Shadow Arrays](#2-ray-tracing-shadow-arrays)
-  - [3. Running Notebook Figures](#3-running-notebook-figures)
-  - [4. Observational EHT Comparison](#4-observational-eht-comparison)
-  - [5. Image Processing Analysis](#5-image-processing-analysis)
-- [Notebook & Figure Directory Tour](#-notebook--figure-directory-tour)
+  - [3. Generating Main Manuscript Figures](#3-generating-main-manuscript-figures)
+  - [4. Generating Supplementary Paper Figures](#4-generating-supplementary-paper-figures)
+  - [5. Running the 18-Case Sensitivity & Window Analysis](#5-running-the-18-case-sensitivity--window-analysis)
+  - [6. Image Processing & Statistical Metrics](#6-image-processing--statistical-metrics)
+- [Figure & Notebook Directory Tour](#-figure--notebook-directory-tour)
+  - [Main Manuscript Figures](#1-main-manuscript-figures)
+  - [Supplementary Material Figures](#2-supplementary-material-figures)
+  - [Archived & Exploratory Notebooks](#3-archived--exploratory-notebooks-not-currently-used-in-paper)
 - [Extending to Custom Spacetimes](#-extending-to-custom-spacetimes)
 - [Contributing](#-contributing)
 - [Citation & BibTeX](#-citation--bibtex)
@@ -81,6 +87,16 @@ Under circular symmetry, this reduces to the 1D Hankel transform of zero-th orde
 $$\mathcal{V}(q) = 2\pi \int_0^\infty I(b) J_0(2\pi q b) b\, db$$
 where $q = \sqrt{u^2 + v^2}$ represents the baseline spatial frequency (measured in $\text{G}\lambda$) and $J_0$ is the zero-th Bessel function of the first kind.
 
+### Size Matching & Sensitivity Framework
+
+To eliminate trivial size mismatches when comparing black holes and naked singularities:
+- A smooth $(b_0, b_1)$ taper is applied to calibrate equivalent source angular size $\theta_{\text{eq}} \approx 60\ \mu\text{as}$ (consistent with EHT Sgr A\* observations).
+- The difference signal $D(q) = |V_{\text{JMN1}}(q) - V_{\text{Sch}}(q)|$ is evaluated against observational noise $\sigma_{\text{obs}}(q)$ determined from EHT 2017 visibility measurements via Gaussian Process regression.
+- The required fractional instrumental precision is defined by:
+  $$\epsilon_{\text{req}}(L) = \frac{D_{\text{lo}}(L)}{\Psi_{\text{th}} V_0}$$
+  where $\Psi_{\text{th}}$ is the required detection significance threshold ($3\sigma$ / $\Psi_{\text{th}} = 3$) and $D_{\text{lo}}(L)$ is the conservative lower envelope over the taper family.
+- Detection baseline windows $W(\epsilon)$ identify the baseline ranges where $\epsilon_{\text{req}}(L) \ge \epsilon$, finding common baseline bands across all 18 astrophysical parameter combinations.
+
 ---
 
 ## ⚡ Key Features
@@ -88,14 +104,15 @@ where $q = \sqrt{u^2 + v^2}$ represents the baseline spatial frequency (measured
 - 🔭 **General Relativistic Ray-Tracing:** High-precision integration of null geodesics across Schwarzschild BH and JMN-1 NS metrics.
 - 💻 **Parallel Multiprocessing Engine:** Fast rendering of pixel-wise $N \times N$ shadow arrays on multi-core CPUs via Python's `multiprocessing`.
 - 📡 **Interferometric VLBI Synthesizer:** Computes 1D/2D visibility amplitudes, relative phases, and $(u, v)$ Fourier coverage up to $10\ \text{G}\lambda$.
-- 📊 **Real Observational Data Overlay:** Calibrated comparison with EHT 2017 observations of Sgr A\* (`ER6_SGRA_2017_096_hi_casa_netcal-LMTcal_StokesI.csv` and uvfits/csv datasets).
+- 🔬 **Instrumental Sensitivity & Baseline Windows:** Computes required instrument precision ($\epsilon_{\text{req}}$) and baseline detection windows across 18 parameter cases.
+- 📊 **Empirical Observational Error Modeling:** Gaussian Process error modeling based on calibrated EHT 2017 Sgr A\* data (`supervised_learning_error_function/`).
 - ⚙️ **Centralized Parameter Management:** Fully unified parameter system in `parameters.txt` and `parameters.py` controlling astrophysics, geometry, resolution, and visualization settings.
 - 🖼️ **Rigorous Quantitative Image Metrics:** Statistical and perceptual comparison (SSIM, MSE, PSNR, hierarchical clustering, difference heatmaps).
-- 📜 **100% Reproducible Research:** 14 Jupyter Notebooks generating publication-ready figures and supplementary analyses.
+- 📜 **Clean Paper Code Organization:** Strict separation into **Main Manuscript** figures, **Supplementary Information** figures, and **Archived** exploratory figures.
 
 ---
 
-##  Repository Structure
+## 📂 Repository Structure
 
 ```text
 ├── README.md                           # Project documentation (this file)
@@ -104,12 +121,14 @@ where $q = \sqrt{u^2 + v^2}$ represents the baseline spatial frequency (measured
 │
 ├── parameters.txt                      # Central configuration file for physical/grid parameters
 ├── parameters.py                       # Parameter parser and astrophysical unit conversion module
-
+│
 ├── shadow_image_generator.py           # Multi-threaded 2D shadow ray-tracing script
 ├── analysis_engine.py                  # Core analysis engine for intensity profiles & comparisons
-├── intensity_routines.py                # Intensity domain plotting utilities
-├── visibility_routines.py               # Visibility domain & Hankel transform plotting routines
-├── jmn_full_moon_routines.py            # Specific routines for M0 < 2/3 (full-moon shadow regime)
+├── intensity_routines.py               # Intensity domain plotting utilities (pizza plots, diff slices)
+├── visibility_routines.py               # Visibility domain & Hankel transform routines
+├── b0_b1.py                            # (b0, b1) taper curve generator & source size matching
+├── visibility_b0_b1_sensitivity.py     # Sensitivity bands, error thresholds & visibility analysis
+├── jmn_full_moon_routines.py           # Specific routines for M0 < 2/3 (full-moon shadow regime)
 │
 ├── physics_module/                     # General relativity & radiative transfer classes
 │   ├── __init__.py
@@ -119,32 +138,62 @@ where $q = \sqrt{u^2 + v^2}$ represents the baseline spatial frequency (measured
 │   ├── shadow_jmn1_jx.py               # JMN-1 naked singularity with em.1 (r^-4 emissivity)
 │   └── shadow_plotter.py               # Ray-tracing visualization helper class
 │
-├── Figure_1.ipynb                      # Multi-resolution shadow rendering comparison
-├── Figure_2.ipynb                      # Schwarzschild BH shadow & accretion geometry
-├── Figure_3.ipynb                      # JMN-1 vs Schwarzschild 2D intensity difference (Part I)
-├── Figure_4.ipynb                      # JMN-1 vs Schwarzschild 2D intensity difference (Part II)
-├── Figure_5.ipynb                      # 1D radial intensity difference cross-sections
-├── Figure_6_(mostly_appendix_plot).ipynb # Extended radial intensity cross-sections (Appendix)
-├── Figure_7.ipynb                      # 2D Visibility overlay with EHT 2017 UV baseline tracks
-├── Figure_8.ipynb                      # Visibility amplitude profiles overlaid with EHT 2017 data
-├── Figure_9.ipynb                      # Architectural & observational layout schematic
-├── Figure_10.ipynb                     # Relative visibility amplitude difference curves
-├── Figure_11.ipynb                     # Relative interferometric phase differences
-├── Figure_12.ipynb                     # JMN-1 full-moon shadow regime (M0 < 2/3) simulations
-├── Figure_13.ipynb                     # Full-moon regime visibility amplitude signatures
-├── Figure_14.ipynb                     # Quantitative image processing (SSIM, MSE, clustermaps)
+├── supervised_learning_error_function/ # GP error modeling from calibrated EHT 2017 Sgr A* data
+│   ├── generate_sigma_obs_gp.py        # Gaussian Process training script producing sigma_obs_gp.npz
+│   ├── preprocessed_vis_097_vishwas.csv# Preprocessed EHT 2017 visibility measurements
+│   ├── sigma_obs_gp.npz                # Trained GP observational standard deviation vs baseline
+│   ├── check_plot_gp.png               # GP fit validation plot
+│   └── README_EHT_error_function.md    # Methodological documentation for GP error modeling
 │
-├── img_pross_analysis.ipynb            # Computer vision metrics & hierarchical clustering
+├── =========================================================================
+├── MAIN MANUSCRIPT FIGURES (Letters Main Paper)
+├── =========================================================================
+├── Figure_1.ipynb                      # [Main Fig. 1] Multi-resolution ray-tracing comparison
+├── Figure_2.ipynb                      # [Main Fig. 2] 2D intensity difference maps (Part I: Rin = 2, 3)
+├── Figure_3_S4.py                      # [Main Fig. 3 & Supp Fig. S4] Sensitivity & window pipeline
+│
+├── =========================================================================
+├── SUPPLEMENTARY PAPER FIGURES (Letters Supplementary Information)
+├── =========================================================================
+├── Figure_S1.ipynb                     # [Supp Fig. S1] 2D intensity difference maps (Part II: Rin = 3.6, 5, 6)
+├── Figure_S2.ipynb                     # [Supp Fig. S2] 1D radial difference profiles (Part I: Rin = 2, 3, 3.6)
+├── Figure_S3.ipynb                     # [Supp Fig. S3] 1D radial difference profiles (Part II: Rin = 3.8, 5, 6)
+│                                       # [Supp Fig. S4] generated by Figure_3_S4.py (windows_all_cases.pdf)
+├── Figure_S5_image_metrics.ipynb       # [Supp Fig. S5] Quantitative image metrics (SSIM, heatmaps, clustermaps)
+│
+├── =========================================================================
+├── ARCHIVED / EXPLORATORY FIGURES (Not Currently Used in Paper)
+├── =========================================================================
+├── Figure_X1_validation.ipynb          # Accretion geometry & Schwarzschild shadow morphology validation
+├── Figure_X2_visibility_EHT2017_overlay.ipynb # 2D visibility Fourier overlay with EHT 2017 UV tracks
+├── Figure_X3_use_Figure_3_S4.ipynb     # Exploratory MCMC / (b0, b1) taper search (superseded by Figure_3_S4.py)
+├── Figure_X4_not_required_currently.ipynb # Ray-tracing architectural layout schematic note (Inkscape)
+├── Figure_X5_archived.ipynb            # Relative visibility amplitude differences over 0 <= q <= 10 Glambda
+├── Figure_X6_phase_differences_archived.ipynb # Relative interferometric phase differences
+├── Figure_X7_jmn_fullMoon_shadow.ipynb # JMN-1 "full-moon" shadow regime (M0 < 2/3) simulations
+├── Figure_X8_jmn_fullMoon_visibility.ipynb # Full-moon regime visibility amplitude profiles
+│
+├── img_pross_analysis.ipynb            # Standalone image metrics & hierarchical clustering notebook
 │
 ├── ER6_SGRA_2017_096_hi_casa_netcal-LMTcal_StokesI.csv  # Calibrated Sgr A* Stokes I visibility table
-├── EHTC_FirstSgrAResults_May2022/      # Public EHTC Sgr A* data releases (CSV, TXT, UVFITS)
+├── EHTC_FirstSgrAResults_May2022/      # Public EHTC Sgr A* data release (CSV, TXT, UVFITS)
 │
-├── emission+geometry/                  # Generated numpy arrays (.npy) & intermediate figures
+├── emission+geometry/                  # Precomputed ray-traced NumPy arrays (.npy)
 │   ├── schbh/                          # Schwarzschild data (j2, j3, jx)
 │   ├── jmn1/                           # JMN-1 data (j2, j3, jx)
 │   └── diff_jmn1_schbh/                # Difference maps and line profiles
 │
-├── generated_paper_figures/            # Final publication-ready vector figures (PDF/PNG)
+├── generated_paper_figures/            # Publication-ready vector figures (PDF/PNG) & case outputs
+│   ├── cases/                          # Individual results for all 18 cases (emX_rinY)
+│   ├── summary_table.txt               # Plaintext summary table of sensitivity and common windows
+│   ├── summary_table.tex               # LaTeX summary table for the manuscript
+│   ├── sensitivity_all_cases.pdf       # Main Manuscript Figure 3
+│   ├── windows_all_cases.pdf           # Supplementary Paper Figure S4
+│   ├── diff_partI.pdf                  # Main Manuscript Figure 2
+│   ├── diff_PartII.pdf                 # Supplementary Paper Figure S1
+│   ├── lineplots_diff_label1.pdf       # Supplementary Paper Figure S2
+│   ├── lineplots_diff_label2.pdf       # Supplementary Paper Figure S3
+│   └── ...
 └── img_processing_results/             # Output plots, heatmaps, and clustermaps from image metrics
 ```
 
@@ -207,7 +256,7 @@ Key configurable fields include:
 
 ### 2. Ray-Tracing Shadow Arrays
 
-To compute ray-traced intensity arrays on a 2D spatial grid:
+To precompute ray-traced intensity arrays on a 2D spatial grid:
 
 ```sh
 python shadow_image_generator.py
@@ -218,54 +267,99 @@ This script:
 - Performs numerical radiative transfer integration for the configured spacetime and emission law.
 - Saves NumPy arrays (`.npy`) into `emission+geometry/schbh/` or `emission+geometry/jmn1/`.
 
-### 3. Running Notebook Figures
+### 3. Generating Main Manuscript Figures
 
-Start the Jupyter server:
+Start the Jupyter environment or run the respective figure scripts:
+
 ```sh
 jupyter lab
-# or: jupyter notebook
 ```
-Navigate to any notebook (`Figure_1.ipynb` through `Figure_14.ipynb`) and execute all cells. Plots will be exported directly to `generated_paper_figures/` as publication-ready PDFs.
 
-### 4. Observational EHT Comparison
+- **Figure 1:** Open `Figure_1.ipynb` to view the multi-resolution ray-tracing comparison and grid convergence.
+- **Figure 2:** Execute `Figure_2.ipynb` to generate the 2D relative intensity difference maps and radial profiles for compact accretion cutoffs ($R_{\text{in}} \in \{2.0, 3.0\}$). Output saved to `generated_paper_figures/diff_partI.pdf`.
+- **Figure 3:** Run the sensitivity analysis pipeline:
+  ```sh
+  python Figure_3_S4.py
+  ```
+  This computes the $(b_0, b_1)$ taper curves, visibility envelopes, observational error comparisons, and required instrument precision across all 18 cases, outputting `generated_paper_figures/sensitivity_all_cases.pdf` (Figure 3) and `generated_paper_figures/windows_all_cases.pdf` (Figure S4).
 
-Open `eht_data_analysis.ipynb` to:
-- Load the calibrated EHT 2017 Sgr A\* data from `ER6_SGRA_2017_096_hi_casa_netcal-LMTcal_StokesI.csv`.
-- Filter baselines, compute spatial frequencies $q = \sqrt{u^2 + v^2}$, and plot visibility amplitudes.
-- Directly overlay the theoretical Schwarzschild BH and JMN-1 NS visibility curves.
+### 4. Generating Supplementary Paper Figures
 
-### 5. Image Processing Analysis
+- **Figure S1:** Execute `Figure_S1.ipynb` to generate the extended 2D difference maps for larger accretion cutoffs ($R_{\text{in}} \in \{3.6, 5.0, 6.0\}$). Output saved to `generated_paper_figures/diff_PartII.pdf`.
+- **Figure S2:** Execute `Figure_S2.ipynb` to generate the 9-panel 1D radial difference cross-sections $\Delta I(b)$ across $M_0$ variations for $R_{\text{in}} \in \{2.0, 3.0, 3.6\}$. Output saved to `generated_paper_figures/lineplots_diff_label1.pdf`.
+- **Figure S3:** Execute `Figure_S3.ipynb` to generate the 9-panel 1D radial difference cross-sections $\Delta I(b)$ across $M_0$ variations for $R_{\text{in}} \in \{3.8, 5.0, 6.0\}$. Output saved to `generated_paper_figures/lineplots_diff_label2.pdf`.
+- **Figure S4:** Generated automatically when running `python Figure_3_S4.py` (strip chart showing baseline detection windows across all 18 cases saved to `generated_paper_figures/windows_all_cases.pdf`).
+- **Figure S5:** Execute `Figure_S5_image_metrics.ipynb` to compute SSIM maps, metric line profiles, and emission model heatmaps/clustermaps. Outputs saved into `img_processing_results/`.
 
-Run `img_pross_analysis.ipynb` or `Figure_14.ipynb` to compute:
+### 5. Running the 18-Case Sensitivity & Window Analysis
+
+`Figure_3_S4.py` drives the complete astrophysical parameter sweep across all 18 cases ($3\ \text{emissivity models} \times 6\ \text{accretion cutoffs}$):
+
+```sh
+python Figure_3_S4.py
+```
+
+- Each case is stored in `generated_paper_figures/cases/em<EM>_rin<R>/` containing:
+  - `report.txt`: Numerical summary of instrument requirements $\epsilon_1, \epsilon_{50}, \epsilon_{90}$ and optimal baselines.
+  - `b0_b1_solutions.txt`: Computed taper curve pairs.
+  - `data.npz`: Saved visibility difference arrays and GP observational noise bands.
+- Global outputs:
+  - `generated_paper_figures/summary_table.txt` & `.tex`: Full summary table across all cases with identified common baseline windows.
+  - `generated_paper_figures/sensitivity_all_cases.pdf` (Figure 3 of the main paper).
+  - `generated_paper_figures/windows_all_cases.pdf` (Figure S4 of the supplementary paper).
+
+### 6. Image Processing & Statistical Metrics
+
+Run `Figure_S5_image_metrics.ipynb` or `img_pross_analysis.ipynb` to compute:
 - Structural Similarity Index (SSIM) maps.
 - Mean Squared Error (MSE), Root Mean Squared Error (RMSE), and Peak Signal-to-Noise Ratio (PSNR).
-- Perceptual distances using PyTorch and `piq`.
-- Clustermaps and correlation heatmaps across emission laws and accretion cutoffs.
+- Perceptual distances and difference metrics.
+- Correlation heatmaps and hierarchical clustermaps across emission laws and accretion cutoffs.
 
 ---
 
-## 📊 Notebook & Figure Directory Tour
+## 📊 Figure & Notebook Directory Tour
 
-The table below maps each notebook to its scientific content and output figure:
+### 1. Main Manuscript Figures
 
-| Notebook | Focus & Description | Output Artifact |
-| :--- | :--- | :--- |
-| **`Figure_1.ipynb`** | Multi-resolution ray-tracing comparison and grid convergence | Schematic layout |
-| **`Figure_2.ipynb`** | Schwarzschild BH shadow morphology across accretion cutoffs $R_{\text{in}}$ and emission laws | `generated_paper_figures/emission_geometry_schbh.pdf` |
-| **`Figure_3.ipynb`** | 2D intensity difference maps between JMN-1 NS ($M_0 = 0.7$) and Schwarzschild BH (Part I) | `generated_paper_figures/diff_partI.pdf` |
-| **`Figure_4.ipynb`** | 2D intensity difference maps between JMN-1 NS and Schwarzschild BH (Part II) | `generated_paper_figures/diff_PartII.pdf` |
-| **`Figure_5.ipynb`** | 1D radial intensity difference cross-sections $\Delta I(b) = I_{\text{JMN1}}(b) - I_{\text{Sch}}(b)$ | `generated_paper_figures/lineplots_diff_label1.pdf` |
-| **`Figure_6_*.ipynb`** | Extended 1D radial intensity difference profiles (Appendix plots) | `generated_paper_figures/lineplots_diff_label2.pdf` |
-| **`Figure_7.ipynb`** | 2D visibility amplitude map in $(u, v)$ Fourier space overlaid with EHT 2017 baseline tracks | `generated_paper_figures/visibility_EHT2017_overlay.pdf` |
-| **`Figure_8.ipynb`** | Theoretical visibility amplitude profiles vs. baseline length overlaid with EHT 2017 Sgr A\* observations | `final_figures/jmn-sch_vis_EHT2017.pdf` |
-| **`Figure_9.ipynb`** | Observational geometry and architectural ray-tracing schematic | Vector diagram |
-| **`Figure_10.ipynb`** | Relative visibility amplitude differences $\Delta |V|(q) / |V_{\text{Sch}}|(q)$ over $0 \le q \le 10\ \text{G}\lambda$ | `generated_paper_figures/relative_va_lineplots_full.pdf` |
-| **`Figure_11.ipynb`** | Relative interferometric phase differences between JMN-1 NS and Schwarzschild BH | `generated_paper_figures/relative_phase_lineplots_full.pdf` |
-| **`Figure_12.ipynb`** | Ray-traced shadow simulations for the $M_0 < 2/3$ JMN-1 "full-moon" shadow regime ($M_0 = 0.15, 0.4, 0.6, 0.65$) | `generated_paper_figures/jmn1_full_moon.pdf` |
-| **`Figure_13.ipynb`** | Visibility amplitude profiles for the $M_0 < 2/3$ full-moon shadow regime | `generated_paper_figures/jmn1_full_va.pdf` |
-| **`Figure_14.ipynb`** | Quantitative image metrics (SSIM, MSE, PSNR, hierarchical clustermaps) | `img_processing_results/heatmaps_comparison.pdf` |
-| **`eht_data_analysis.ipynb`** | Complete EHTC 2017 Sgr A\* data processing pipeline and model fitting | Visibility comparisons |
-| **`img_pross_analysis.ipynb`** | Standalone statistical and information-theoretic metric pipeline | Clustermaps & heatmaps |
+Figures included in the main Letters manuscript:
+
+| Script / Notebook | Paper Figure | Focus & Description | Output Artifact |
+| :--- | :--- | :--- | :--- |
+| **`Figure_1.ipynb`** | **Figure 1** | Multi-resolution shadow ray-tracing comparison and numerical grid convergence ($1000 \times 1000$ vs higher resolutions) | Schematic layout |
+| **`Figure_2.ipynb`** | **Figure 2** | 2D relative intensity difference maps $\Delta I / I_{\text{Sch}}$ (pizza-slice plots) and 1D radial cross-sections between JMN-1 NS ($M_0 = 0.7$) and Schwarzschild BH for compact cutoffs $R_{\text{in}} \in \{2.0, 3.0\}\ GM/c^2$ across emission models $em.1$, $em.2$, $em.3$ | `generated_paper_figures/diff_partI.pdf` |
+| **`Figure_3_S4.py`** | **Figure 3** | Comprehensive 4-panel sensitivity analysis figure: (a) visibility amplitude bands with $(b_0, b_1)$ taper family, (b) model difference $|D(L)|$ against GP EHT observational error $\sigma_{\text{obs}}(L)$, (c) instrument requirement $\epsilon_{\text{req}}(L)$ and detection windows, (d) summary box-plots of required fractional accuracy across all 18 cases | `generated_paper_figures/sensitivity_all_cases.pdf`<br>`generated_paper_figures/sensitivity_all_cases.png` |
+
+---
+
+### 2. Supplementary Material Figures
+
+Figures included in the Supplementary Information accompanying the main Letters manuscript:
+
+| Script / Notebook | Supplementary Figure | Focus & Description | Output Artifact |
+| :--- | :--- | :--- | :--- |
+| **`Figure_S1.ipynb`** | **Figure S1** | Extended 2D relative intensity difference maps and radial profiles between JMN-1 NS and Schwarzschild BH for extended accretion cutoffs $R_{\text{in}} \in \{3.6, 5.0, 6.0\}\ GM/c^2$ across emission models $em.1$, $em.2$, $em.3$ | `generated_paper_figures/diff_PartII.pdf` |
+| **`Figure_S2.ipynb`** | **Figure S2** | Systematic 9-panel 1D radial intensity difference cross-sections $\Delta I(b) = I_{\text{JMN1}}(b) - I_{\text{Sch}}(b)$ across $M_0$ variations and emission models for compact accretion boundaries $R_{\text{in}} \in \{2.0, 3.0, 3.6\}\ GM/c^2$ | `generated_paper_figures/lineplots_diff_label1.pdf` |
+| **`Figure_S3.ipynb`** | **Figure S3** | Systematic 9-panel 1D radial intensity difference cross-sections $\Delta I(b)$ across $M_0$ variations and emission models for extended accretion boundaries $R_{\text{in}} \in \{3.8, 5.0, 6.0\}\ GM/c^2$ | `generated_paper_figures/lineplots_diff_label2.pdf` |
+| **`Figure_3_S4.py`** | **Figure S4** | Baseline detection window strip chart across all 18 astrophysical cases: visualizes $W(\epsilon)$ for $\epsilon_{50}$ and $\epsilon_{90}$ with common baseline detection regimes highlighted | `generated_paper_figures/windows_all_cases.pdf`<br>`generated_paper_figures/windows_all_cases.png` |
+| **`Figure_S5_image_metrics.ipynb`** | **Figure S5** | Quantitative image quality metrics: 2D Structural Similarity Index (SSIM) maps, MSE/PSNR line profiles, emission model heatmaps, and hierarchical clustermaps | `img_processing_results/heatmaps_comparison.pdf`<br>`img_processing_results/clustermaps_comparison_em*.pdf` |
+
+---
+
+### 3. Archived & Exploratory Notebooks (Not Currently Used in Paper)
+
+Exploratory, validation, and historical notebooks retained for reproducibility and extended study:
+
+| Notebook | Focus & Description | Status / Former Role | Output Artifact |
+| :--- | :--- | :--- | :--- |
+| **`Figure_X1_validation.ipynb`** | Accretion geometry and Schwarzschild BH shadow morphology validation across $R_{\text{in}}$ and emission laws | Validation notebook (draft Fig. 2) | `generated_paper_figures/emission_geometry_schbh.pdf` |
+| **`Figure_X2_visibility_EHT2017_overlay.ipynb`** | 2D visibility amplitude map in $(u, v)$ Fourier space overlaid with EHT 2017 UV baseline tracks | Observational overlay (draft Fig. 7) | `generated_paper_figures/visibility_EHT2017_overlay.pdf` |
+| **`Figure_X3_use_Figure_3_S4.ipynb`** | MCMC $(b_0, b_1)$ taper search, visibility amplitude variation, and EHT 2017 data overlay | Prototype notebook; superseded by `Figure_3_S4.py` | `generated_paper_figures/jmn-sch_vis_EHT2017.pdf` |
+| **`Figure_X4_not_required_currently.ipynb`** | Observational geometry and architectural ray-tracing schematic note | Separate Inkscape layout (draft Fig. 9) | Vector schematic |
+| **`Figure_X5_archived.ipynb`** | Relative visibility amplitude difference curves $\Delta \|V\|(q) / \|V_{\text{Sch}}\|(q)$ over $0 \le q \le 10\ \text{G}\lambda$ | Archived visibility study (draft Fig. 10) | `generated_paper_figures/relative_va_lineplots_full.pdf` |
+| **`Figure_X6_phase_differences_archived.ipynb`** | Relative interferometric phase differences between JMN-1 NS and Schwarzschild BH | Archived phase study (draft Fig. 11) | `generated_paper_figures/relative_phase_lineplots_full.pdf` |
+| **`Figure_X7_jmn_fullMoon_shadow.ipynb`** | Ray-traced shadow simulations for the $M_0 < 2/3$ JMN-1 "full-moon" shadow regime ($M_0 \in \{0.15, 0.4, 0.6, 0.65\}$) | Full-moon shadow exploration (draft Fig. 12) | `generated_paper_figures/jmn1_full_moon.pdf` |
+| **`Figure_X8_jmn_fullMoon_visibility.ipynb`** | Visibility amplitude profiles and signatures for the $M_0 < 2/3$ full-moon shadow regime | Full-moon visibility study (draft Fig. 13) | `generated_paper_figures/jmn1_full_va.pdf` |
 
 ---
 
@@ -286,7 +380,7 @@ To implement and simulate a new static, spherically symmetric spacetime metric:
    Instantiate your class in `shadow_image_generator.py` and specify output directories in `emission+geometry/[metric_name]/`.
 
 4. **Analyze visibilities and image metrics:**  
-   Use `visibility_routines.py` for Hankel transforms and `Figure_14.ipynb` for quantitative comparisons against the Schwarzschild baseline.
+   Use `visibility_routines.py` for Hankel transforms, `b0_b1.py` and `Figure_3_S4.py` for sensitivity analysis, and `Figure_S5_image_metrics.ipynb` for quantitative comparisons against the Schwarzschild baseline.
 
 ---
 

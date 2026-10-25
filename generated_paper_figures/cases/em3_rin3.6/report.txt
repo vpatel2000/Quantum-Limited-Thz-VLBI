@@ -1,0 +1,29 @@
+# case report  EM 3 (code em=3),  R_in = 3.6 M,  theta_eq = 60 μas
+# written 2026-10-25 21:32  (92 s)
+# Psi_th = 3, eps_min = 1e-06, k_max = 10 Gλ, V0 = 2.2 Jy (sigma = eps V0)
+# taper pairs: 41 from generated_paper_figures/cases/em3_rin3.6/b0_b1_solutions.txt; starred pair b0 = 7.2835 M, b1 = 10.7499 M
+
+[numerical checks]
+  Schwarzschild convergence ratio 1.01 (p = 0.0), max relative error 1.7e-03
+  JMN-1         convergence ratio 2.94 (p = 1.6), max relative error 1.2e-03
+  V_JMN1 - V_Sch spread over tapers 1.8e-08  (numerical floor 4.6e-04)
+
+[difference]
+  largest guaranteed |D| (D_lo,max)  7.687e-03  at L_best = 2.55 Gλ
+  largest |D| for any taper           8.262e-03
+
+[instrument requirement, no source floor]   eps = sigma / V0
+                          eps  sigma (mJy)   W (Gλ)    range (Gλ)  segments (Gλ)
+  eps_1 (first)     2.562e-03        5.637     0.01     2.55-2.55  2.55-2.55
+  eps_50            1.324e-03        2.913     4.51     1.32-9.69  1.32-2.35, 2.40-3.66, 4.88-5.32, 5.54-6.86, 9.28-9.69
+  eps_90            2.115e-04       0.4652     8.12    0.49-10.00  0.49-2.35, 2.39-4.14, 4.35-5.33, 5.53-7.52, 7.92-8.65, 9.25-10.00
+  eps_min (best)    1.000e-06       0.0022     9.02    0.04-10.00  0.04-2.35, 2.39-4.23, 4.26-5.33, 5.53-7.64, 7.78-8.66, 9.25-10.00
+  widest window possible (eps -> 0): 9.05 Gλ
+
+[today]
+  eps_obs at L_best = 2.901e-03  (sigma 6.38 mJy)  -> improvement needed for first window: 1.13x
+  95% band of sigma_obs at L_best: 4.76-8.55 mJy  -> improvement 0.845-1.52x
+
+[source noise context, D_floor = 0.004 in quadrature]
+  best Psi any instrument reaches: D_lo,max / D_floor = 1.92
+  independent epochs to reach Psi_th: N >= (Psi_th D_floor / D_lo,max)^2 = 2.44

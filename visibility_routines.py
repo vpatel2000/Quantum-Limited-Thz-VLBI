@@ -21,7 +21,7 @@ from physics_module.shadow_jx import Shadow_jx
 from pathlib import Path
 from physics_module.shadow_plotter import ShadowPlotter  # re-import to update the class definition
 from physics_module.shadow_jmn1 import Shadow_JMN1 
-from physics_module.shadow_jmn1_jx import Shadow_JMN1_jx 
+from physics_module.shadow_jmn1_jx import Shadow_JMN1_jx
 
 # from plotting.shadow import ShadowPlotter
 from matplotlib.cm import ScalarMappable
@@ -70,6 +70,7 @@ plt.rcParams['axes.prop_cycle'] = cycler(
 # gamma, obs_dist, nxy, eht_res, m0, R, obs_dist_gu_sgrA, obs_dist_gu_m87, uas_conFactor, nSlots
 # are loaded from parameters.txt via `from parameters import *`
 obs_dist = obs_dist_sgrA # type: ignore
+b_ph = np.sqrt(27.0)                       # photon-ring edge b_ph (M): images differ only inside it
 ## =============================x=====================================================x=====================
 
 
@@ -265,6 +266,41 @@ def theta_eq(b_lims, b_raw, I_raw, u=1.0e9, blur_fwhm_uas=0.0):
     theta = 2 * np.sqrt(np.log(2)) / (np.pi * u) * np.sqrt(np.log(ratio))
 
     return theta / UAS          # μas
+
+def grid_with_midpoint(b_mid, b_end, h_target=0.002):
+    """
+    Uniform impact-parameter grid (M) from 0 with b_mid exactly halfway
+    between two grid points.
+
+    Why: the images jump and have a logarithmic spike at the photon-ring edge
+    b_ph, where I(b_ph) itself is infinite. Placing b_ph halfway between grid
+    points means
+      * the ray tracer never samples b = b_ph, so the profile has no inf;
+      * the nearest points sit at b_ph - h/2 and b_ph + h/2, symmetric and as
+        close as possible, which gives the best log fits A + B ln|b - b_ph|
+        on each side for the exact panel correction in vis_contrast.
+    vis_contrast handles b_ph inside any Simpson panel (on the h, 2h and 4h
+    grids), so no further condition on where b_ph falls is needed.
+    Simpson + Richardson needs an even number of steps on b, b[::2] and b[::4],
+    so the total number of steps is a multiple of 8 (8n + 1 points).
+
+    Parameters
+    ----------
+    b_mid : float     value that must lie halfway between two grid points (M), e.g. b_ph
+    b_end : float     the grid reaches at least this value (M)
+    h_target : float  wanted step size (M); the actual step differs from it slightly
+
+    Returns
+    -------
+    ndarray           b = 0, h, 2h, ... with b_mid = (m + 1/2) h for an integer m;
+                      8n + 1 points in total
+    """
+    m = max(int(round(b_mid / h_target - 0.5)), 0)   # b_mid lies between point m and m+1
+    h = b_mid / (m + 0.5)                             # exact step: b_mid = (m + 1/2) h
+    n_steps = int(np.ceil(b_end / h))                 # steps needed to reach b_end
+    n_steps += (-n_steps) % 8                         # round up to a multiple of 8
+    return np.arange(n_steps + 1) * h                 # 0, h, 2h, ..., n_steps*h
+
 
 def minima_locator(A):
     """
@@ -837,82 +873,74 @@ def intensity_calculator(em, r_cut=2, singularity='sch'):
     Ray-trace the radial intensity profile I(b) of a spherically accreting
     Schwarzschild BH or JMN-1 naked singularity.
 
-    The profile returned is UNTAPERED: the image-plane taper T(b; b0, b1) is
-    applied later, in theta_eq. Ray-trace once per (singularity, em, r_cut) and
-    reuse the arrays for every (b0, b1).
+    The profile is UNTAPERED: the image-plane taper T(b; b0, b1) is applied
+    later. Ray-trace once per (singularity, em, r_cut) and reuse the arrays.
+
+    Grid: b from grid_with_node, uniform from 0 with b_ph = sqrt(27) M exactly on
+    grid point 320 (step h = b_ph/320 ~ 0.016 M), so the Simpson integrals of
+    vis_contrast never straddle the photon-ring edge.
 
     Parameters
     ----------
-    b0, b1 : float
-        Passed to the ray tracer's radial-cut arguments. Set them to values the
-        ray tracer treats as "no radial cut" (e.g. very large radii). A radial
-        emissivity cut changes the interior intensity differently for Sch and
-        JMN-1 and breaks the taper-independence of |V_JMN - V_Sch|.
     em : int or str
         Emissivity model: 'x' for em.1 (Kocherlakota & Rezzolla 2022), or the
         power-law index n for j ∝ r^-n.
     r_cut : float, optional
-        Inner radius (M) inside which the emissivity is zero. Default 2.
-        r_cut = 3.8 selects the M87* observer distance; anything else uses Sgr A*.
+        Inner radius (M) inside which the emissivity is zero (Schwarzschild only;
+        JMN-1 uses 1e-3 M). Default 2. r_cut = 3.8 selects the M87* observer
+        distance; anything else uses Sgr A*.
     singularity : {'sch', 'jmn1'}, optional
         'sch' for Schwarzschild, 'jmn1' for JMN-1 (uses the global m0).
-        Default 'sch'.
 
     Returns
     -------
     b_raw : numpy.ndarray
-        Impact parameters in gravitational units (GM/c^2), increasing,
-        from ~0 to GRID_LENGTH (currently 10 M).
+        Impact parameters (GM/c^2), 0 to >= GRID_LENGTH, from grid_with_node.
     intensity_raw : numpy.ndarray
         Untapered specific intensity at each b_raw (arbitrary units).
 
     Notes
     -----
-    [1] GRID_LENGTH = 10 limits b to <= 10 M, so any taper used later must have
-        b1 < 10 M. Extend the grid (or the tail) if a larger source is needed.
-
-    [2] In compute_intensity functions (r0, r1) = (100,101) as dummy values as anyways T = 1 always.
+    [1] Any taper used later must have b1 < GRID_LENGTH.
+    [2] (r0, r1) = (100, 101) are passed to the compute_intensity functions.
+        If these act as a radial emissivity cut, emission beyond r = 101 M is
+        removed (identically for both spacetimes).
     """
+    GRID_LENGTH = 30   # outer edge of the b grid (M)
+    b_probed = grid_with_midpoint(b_ph, GRID_LENGTH)   # h ≈ 0.0020 M, ~15,000 points
 
-    GRID_LENGTH = 30    ### SAY DIAMETER OF YOUR CIRCULAR EMISSION REGION
-    nxy = GRID_LENGTH * 500
-    b_probed = np.zeros(nxy)
-    pixel_length = GRID_LENGTH/nxy  ## pixel lenth is determined at time of generation
-
-    for m in range(nxy):
-        b_probed[m] = np.round(np.sqrt((0.5 * pixel_length)**2 + ((m + 0.5) * pixel_length)**2),12)
-
-    if r_cut == 3.8:
-        obs_dist_gu = obs_dist_gu_m87
-    else:
-        obs_dist_gu = obs_dist_gu_sgrA
+    obs_dist_gu = obs_dist_gu_m87 if r_cut == 3.8 else obs_dist_gu_sgrA
 
     if singularity == 'sch':
-        if em =='x':
-            with mp.Pool(nSlots) as pool:
-                results = pool.starmap(compute_intensity_jx, [(b, obs_dist_gu, r_cut, 100, 101) for b in b_probed])
+        if em == 'x':
+            args = [(b, obs_dist_gu, r_cut, 100, 101) for b in b_probed]
+            func = compute_intensity_jx
         else:
-            with mp.Pool(nSlots) as pool:
-                results = pool.starmap(compute_intensity, [(b, obs_dist_gu, r_cut, em, 100, 101) for b in b_probed])
-
+            args = [(b, obs_dist_gu, r_cut, em, 100, 101) for b in b_probed]
+            func = compute_intensity
     elif singularity == 'jmn1':
-        if em =='x':
-            with mp.Pool(nSlots) as pool:
-                results = pool.starmap(compute_intensity_jmn1_jx, [(b,obs_dist_gu, r_cut, m0, 100, 101) for b in b_probed])
+        if em == 'x':
+            args = [(b, obs_dist_gu, 1e-3, m0, 100, 101) for b in b_probed]
+            func = compute_intensity_jmn1_jx
         else:
-            with mp.Pool(nSlots) as pool:
-                results = pool.starmap(compute_intensity_jmn1, [(b,obs_dist_gu, r_cut, em, m0, 100, 101) for b in b_probed])   
-
+            args = [(b, obs_dist_gu, 1e-3, em, m0, 100, 101) for b in b_probed]
+            func = compute_intensity_jmn1
     else:
-        raise ValueError("The parameter 'singularity can be 'sch' for Schwarzschild BH or 'jmn1' for JMN-1 NS")
-    
-    b_raw = np.array([x[0] for x in results])  ## Impact parameter in Gm/c^2 units
-    # k_val = np.linspace(10e9, 20e9, 10000)
-    intensity_raw = np.array([x[1] for x in results])   
+        raise ValueError("singularity must be 'sch' (Schwarzschild) or 'jmn1' (JMN-1)")
 
-    # theta = theta_eq(b, intensity)
+    with mp.Pool(nSlots) as pool:
+        results = pool.starmap(func, args)
 
+    # keep the exact grid (grid_ok checks it); only confirm the tracer used it
+    assert np.allclose([x[0] for x in results], b_probed), "tracer changed the b values"
+    b_raw = b_probed
+    intensity_raw = np.array([x[1] for x in results])
+
+    if not np.all(np.isfinite(intensity_raw)):
+        bad = b_raw[~np.isfinite(intensity_raw)]
+        print(f"warning: non-finite intensity at b = {bad} M")   # likely b = 0 or b = b_ph
     return b_raw, intensity_raw
+
 
 def intensity_profile_hankel_diff(ax,i,k, em, r_cut, rlims, shadowR3 = None, figUse = False):
     """
