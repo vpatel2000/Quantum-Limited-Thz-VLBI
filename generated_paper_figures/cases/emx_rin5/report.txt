@@ -1,5 +1,5 @@
 # case report  EM 1 (code em=x),  R_in = 5 M,  theta_eq = 60 μas
-# written 2026-10-25 21:25  (87 s)
+# written 2026-10-30 00:37  (89 s)
 # Psi_th = 3, eps_min = 1e-06, k_max = 10 Gλ, V0 = 2.2 Jy (sigma = eps V0)
 # taper pairs: 41 from generated_paper_figures/cases/emx_rin5/b0_b1_solutions.txt; starred pair b0 = 7.8565 M, b1 = 10.3507 M
 

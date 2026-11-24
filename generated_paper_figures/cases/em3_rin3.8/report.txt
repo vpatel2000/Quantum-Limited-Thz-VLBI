@@ -1,5 +1,5 @@
-# case report  EM 3 (code em=3),  R_in = 3.8 M,  theta_eq = 60 μas
-# written 2026-10-25 21:33  (91 s)
+# case report  EM 2 (code em=3),  R_in = 3.8 M,  theta_eq = 60 μas
+# written 2026-10-30 00:46  (91 s)
 # Psi_th = 3, eps_min = 1e-06, k_max = 10 Gλ, V0 = 2.2 Jy (sigma = eps V0)
 # taper pairs: 41 from generated_paper_figures/cases/em3_rin3.8/b0_b1_solutions.txt; starred pair b0 = 7.2674 M, b1 = 10.7035 M
 

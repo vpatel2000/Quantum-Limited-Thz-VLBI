@@ -13,7 +13,8 @@
 #   4. numerical checks: convergence, taper invariance of V_JMN1 - V_Sch
 #   5. instrument requirement (no source floor): eps_req(L) = D_lo(L) / Psi_th,
 #      window width W(eps), and eps_1, eps_50, eps_90 with their baseline ranges
-#   6. source-noise context: Psi_max = D_lo,max / D_floor and epochs needed
+#   6. source-noise context: Psi_max = D_lo,max / eps_floor, the largest signal-to-noise
+#      any instrument (even sigma = 0) reaches in ONE epoch, and the epochs needed
 #   7. write a per-case report (text) + data (npz), and rebuild the summary table
 #
 # Definitions (eps = instrument error as a fraction of the total flux, sigma / V0)
@@ -59,10 +60,10 @@ import visibility_b0_b1_sensitivity as fig
 # ---- settings ---------------------------------------------------------------
 EM = 2                                      # emissivity model, code value ('x', 2 or 3)
 R_IN = 2.0                                  # Schwarzschild inner emission cut-off (M)
-RUN_ALL = True                             # True: all EMS x R_INS cases
+RUN_ALL = True                              # True: all EMS x R_INS cases
 EMS = ("x", 3, 2)                           # emissivity models (code values)
 R_INS = (2.0, 3.0, 3.6, 3.8, 5.0, 6.0)      # inner cut-offs (M)
-EM_LABEL = {"x": "1", 2: "2", 3: "3"}       # names used in the paper / figures
+EM_LABEL = {"x": "1", 2: "3", 3: "2"}       # names used in the paper / figures
 
 TARGET = 60.0                               # source size theta_eq (μas)
 N_B0, DMIN, GAP = 40, 0.1, 0.2              # (b0, b1) curve: points, min taper width, min b0 - b_ph (M)
@@ -74,7 +75,10 @@ V0 = 2.2                                    # Sgr A* total flux (Jy): median zer
 PSI_TH = 3.0                                # detection threshold per visibility
 EPS_MIN = 1e-6                              # smallest achievable instrument error (sigma / V0)
 EPS_FRACTIONS = (0.5, 0.9)                  # eps_50, eps_90
-D_FLOOR_REF = 4e-3                          # source noise for the context numbers only (EHT budget) ----> Sec 6.1 in "First Sagittarius A∗ Event Horizon Telescope Results III: Imaging of the Galactic Center Supermassive Black Hole"
+EPS_FLOOR_REF = 4e-3                        # refractive-scattering noise floor eps_floor (fraction of V0), for the
+                                            # source-noise context numbers and the floor line in panel (b):
+                                            # 'Const' budget, 0.4% of the total flux, Sec. 6.1 of "First Sagittarius A*
+                                            # Event Horizon Telescope Results III" (EHT Collaboration 2022)
 
 SIGMA_FILE = "generated_paper_figures/sigma_obs_gp.npz"    # today's errors (GP fit to EHT 2017 data):
                                             # L (λ), sigma = median, sigma_lo / sigma_hi = 95% band (Jy)
@@ -320,8 +324,8 @@ def analyse(b_sch, I_sch, I_jmn1, b0s, b1s, rep_i, sigma_obs, sigma_band=None):
     eps_obs_band = ([float(sb[j] / V0) for sb in sigma_band] if sigma_band is not None
                     else [np.nan, np.nan])                     # 95% band at L_best
     # source-noise context (quadrature model): best Psi any instrument reaches, epochs needed
-    psi_max = D_max / D_FLOOR_REF if D_FLOOR_REF > 0 else np.inf
-    n_epochs = (PSI_TH * D_FLOOR_REF / D_max) ** 2 if D_max > 0 else np.inf
+    psi_max = D_max / EPS_FLOOR_REF if EPS_FLOOR_REF > 0 else np.inf
+    n_epochs = (PSI_TH * EPS_FLOOR_REF / D_max) ** 2 if D_max > 0 else np.inf
 
     eps = {"eps_1": tr["eps_1"]}
     eps.update({f"eps_{int(100*f)}": e for f, e in tr["eps_f"].items()})
@@ -392,9 +396,9 @@ def write_report(path, em, r_in, res, sol_path, seconds):
          if np.isfinite(res['eps_obs_best_band'][0]) and res['eps']['eps_1'] > 0
          else "  95% band of sigma_obs: not available"),
         "",
-        f"[source noise context, D_floor = {D_FLOOR_REF:g} in quadrature]",
-        f"  best Psi any instrument reaches: D_lo,max / D_floor = {res['psi_max_floor']:.3g}",
-        f"  independent epochs to reach Psi_th: N >= (Psi_th D_floor / D_lo,max)^2 = {res['n_epochs']:.3g}",
+        f"[source noise context, eps_floor = {EPS_FLOOR_REF:g} in quadrature]",
+        f"  best Psi any instrument reaches in one epoch: D_lo,max / eps_floor = {res['psi_max_floor']:.3g}",
+        f"  independent epochs to reach Psi_th: N >= (Psi_th eps_floor / D_lo,max)^2 = {res['n_epochs']:.3g}",
     ]
     with open(path, "w") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -549,7 +553,7 @@ def run_case(em, r_in, jmn1_cache, sigma_obs, sigma_band=None):
         # (a) amplitudes, (b) |D| against the thresholds: today, eps_50, eps_90, source limit
         fig.make_figure([dict(title=title, k=K, bands=bands, sigma_obs=sigma_obs, V0=V0, psi_th=PSI_TH,
                               eps_50=res["eps"]["eps_50"], eps_90=res["eps"]["eps_90"],
-                              D_floor=D_FLOOR_REF, sigma_band=sigma_band)],
+                              eps_floor=EPS_FLOOR_REF, sigma_band=sigma_band)],
                         path=os.path.join(out, "visibility.pdf"), k_plot_max=fig.K_MAX / 1e9)
         fig.plot_tradeoff([dict(title=title, k=K, tr=tr)], path=os.path.join(out, "eps_tradeoff.pdf"),
                           k_plot_max=fig.K_MAX / 1e9)
@@ -620,9 +624,7 @@ def make_paper_figure(cases):
     e1, e50, e90 = res["eps"]["eps_1"], res["eps"]["eps_50"], res["eps"]["eps_90"]
 
     f_, ax = plt.subplots(2, 2, figsize=(7.0, 5.9), gridspec_kw={"hspace": 0.55, "wspace": 0.32})
-    em_r, r_r = REP_CASE
-    f_.suptitle(rf"$\theta_{{\rm eq}}={TARGET:g}\,\mu$as;  (a)-(c): em.{EM_LABEL[em_r]}, "
-                rf"$R_{{\rm in}}={r_r:g}M$;  (d): All cases", fontsize=9, y=0.995)
+    # no figure title: the case shown in (a)-(c) and the source size are given in the caption
 
     # (a) amplitudes; legend inside, lower left (always empty: amplitudes ~1 at short L)
     a = ax[0, 0]
@@ -634,7 +636,7 @@ def make_paper_figure(cases):
     # (b) |D| and thresholds (legend below the axis, inside draw_difference)
     a = ax[1, 0]
     band = (z["sigma_obs_lo"], z["sigma_obs_hi"]) if "sigma_obs_lo" in z else None   # GP 95% band
-    fig.draw_difference(a, x, bands, z["sigma_obs"], V0, PSI_TH, e50, e90, D_FLOOR_REF, band)
+    fig.draw_difference(a, x, bands, z["sigma_obs"], V0, PSI_TH, e50, e90, EPS_FLOOR_REF, band)
     a.set_xlim(0, fig.K_MAX / 1e9); a.set_xlabel(r"Baseline $L$ (G$\lambda$)")
     fig._panel_label(a, "(b)")
 
@@ -646,7 +648,7 @@ def make_paper_figure(cases):
         a.axvline(e, color="#4F6D8F", ls=ls, lw=0.9, label=lab)
     a.axvspan(EPS_MIN / 3, EPS_MIN, color="0.88", lw=0)
     a.set_xscale("log"); a.set_xlim(EPS_MIN / 3, z["eps_grid"][-1]); a.set_ylim(0, None)
-    a.set_xlabel(r"instrument error $\epsilon=\sigma/V_0$"); a.set_ylabel(r"window width $W$ (G$\lambda$)")
+    a.set_xlabel(r"instrument error $\epsilon=\sigma/V_0$"); a.set_ylabel(r"window width $\mathcal{W}$ (G$\lambda$)")
     a.legend(frameon=False, fontsize=6, ncol=4, loc="lower right", bbox_to_anchor=(1.0, 1.0),
              borderaxespad=0.2)
     fig._panel_label(a, "(c)")
@@ -731,12 +733,15 @@ def make_window_strips(cases):
         if keys[j][0] != keys[j - 1][0]:
             a.axhline(n - j - 0.5, color="0.5", lw=0.6)
     a.set_yticks(range(-1, n))
-    a.set_yticklabels([f"common to all {n}"] + [f"em.{EM_LABEL[em]}, {r:g}" for em, r in keys][::-1],
-                      fontsize=6)
+    # "common to / all n" on two lines: it is the longest tick label, so a single line
+    # would push the y-axis label far from the axis
+    a.set_yticklabels([f"common to\nall {n}"] + [f"em.{EM_LABEL[em]}, {r:g}" for em, r in keys][::-1],
+                      fontsize=6, linespacing=0.9)
     a.get_yticklabels()[0].set_fontweight("bold")
     a.tick_params(axis="y", which="minor", left=False, right=False)
     a.set_ylim(-1.6, n - 0.4); a.set_xlim(0, fig.K_MAX / 1e9)
-    a.set_xlabel(r"Baseline $L$ (G$\lambda$)"); a.set_ylabel(r"Emission model, $R_{\rm in}$ ($M$)")
+    a.set_xlabel(r"Baseline $L$ (G$\lambda$)")
+    a.set_ylabel(r"Emission model, $R_{\rm in}$ ($M$)", labelpad=2)   # small gap to the tick labels
     fig._guides(a)
     a.legend(handles=[Patch(color="0.3", alpha=0.9, label=r"window at $\epsilon_{50}$"),
                       Patch(color="0.3", alpha=0.3, label=r"window at $\epsilon_{90}$"),

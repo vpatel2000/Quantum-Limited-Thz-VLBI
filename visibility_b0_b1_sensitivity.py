@@ -10,7 +10,7 @@
 # Row 1  (a) Normalized visibility amplitudes |V(L)|/V(0) of both spacetimes.
 # Row 2  (b) Their difference |D(L)| against the detection thresholds Psi_th x noise:
 #        today's errors (GP median with its 95% band), the eps_50 / eps_90 instruments, and the source-noise
-#        limit Psi_th D_floor; the eps_50 / eps_90 windows are shaded.
+#        limit Psi_th eps_floor; the eps_50 / eps_90 windows are shaded.
 #
 # Every row shows a band (spread over all taper pairs (b0, b1) that reproduce the
 # observed source size) and a bold line (the representative, starred pair).
@@ -21,13 +21,13 @@
 # D(L)         = A_JMN1(L) - A_Sch(L)        difference, fraction of total flux
 # D_lo(L)      = min over pairs |D(L)|       guaranteed difference (0 where D changes
 #                                            sign between pairs)
-# noise        sigma_tot^2 = sigma^2 + (D_floor V0)^2
+# noise        sigma_tot^2 = sigma^2 + (eps_floor V0)^2
 #                                            instrument noise + source noise (quadrature);
-#                                            D_floor = 0 -> instrument noise only
+#                                            eps_floor = 0 -> instrument noise only
 # Psi(L)       = |D(L)| V0 / sigma_tot       signal-to-noise of the difference
-# sigma_req(L) = V0 sqrt((D_lo/Psi_th)^2 - D_floor^2)
+# sigma_req(L) = V0 sqrt((D_lo/Psi_th)^2 - eps_floor^2)
 #                                            largest instrument error with Psi >= Psi_th
-#                                            (0 where |D| <= Psi_th D_floor: impossible)
+#                                            (0 where |D| <= Psi_th eps_floor: impossible)
 # F(L)         = sigma_obs(L) / sigma_req(L) required improvement over today's errors
 #
 # Functions (one line each)
@@ -590,14 +590,14 @@ def invariance_spread(sweep, b_sch, I_sch, I_jmn1):
 #
 # Noise model. Two independent noises add in quadrature on every visibility:
 #     instrument noise   sigma                      (receivers, bandwidth, time, ...)
-#     source noise       D_floor * V0               (refractive scattering, variability)
-#     sigma_tot^2 = sigma^2 + (D_floor V0)^2
+#     source noise       eps_floor * V0               (refractive scattering, variability)
+#     sigma_tot^2 = sigma^2 + (eps_floor V0)^2
 # Detection at baseline L:
 #     Psi(L) = |D(L)| V0 / sigma_tot >= Psi_th
 # Two consequences:
-#     * a perfect instrument (sigma = 0) reaches at most Psi = |D| / D_floor, so
-#       detection is possible at all only where |D| > Psi_th D_floor (source limit);
-#     * D_floor = 0 removes the source noise: instrument noise only.
+#     * a perfect instrument (sigma = 0) reaches at most Psi = |D| / eps_floor, so
+#       detection is possible at all only where |D| > Psi_th eps_floor (source limit);
+#     * eps_floor = 0 removes the source noise: instrument noise only.
 #
 def segments(k, mask):
     """
@@ -619,7 +619,7 @@ def segments(k, mask):
     return [(k[a], k[b - 1]) for a, b in zip(edges[::2], edges[1::2])]
 
 
-def required_sigma(D, V0, psi_th=3.0, D_floor=0.0):
+def required_sigma(D, V0, psi_th=3.0, eps_floor=0.0):
     """
     Largest INSTRUMENT error per visibility (Jy) that still gives Psi >= psi_th.
 
@@ -629,30 +629,30 @@ def required_sigma(D, V0, psi_th=3.0, D_floor=0.0):
     must be to tell the two spacetimes apart at each baseline.
 
     Derivation (noise model above):
-        |D| V0 / sqrt(sigma^2 + (D_floor V0)^2) >= psi_th
-        sigma^2 <= (|D| V0 / psi_th)^2 - (D_floor V0)^2
-        sigma_req = V0 * sqrt( (|D| / psi_th)^2 - D_floor^2 )
-      * D_floor = 0         ->  sigma_req = |D| V0 / psi_th   (instrument noise only)
-      * |D| <= psi_th D_floor  ->  sigma_req = 0: no instrument is good enough,
-        because even sigma = 0 leaves Psi = |D| / D_floor < psi_th.
+        |D| V0 / sqrt(sigma^2 + (eps_floor V0)^2) >= psi_th
+        sigma^2 <= (|D| V0 / psi_th)^2 - (eps_floor V0)^2
+        sigma_req = V0 * sqrt( (|D| / psi_th)^2 - eps_floor^2 )
+      * eps_floor = 0         ->  sigma_req = |D| V0 / psi_th   (instrument noise only)
+      * |D| <= psi_th eps_floor  ->  sigma_req = 0: no instrument is good enough,
+        because even sigma = 0 leaves Psi = |D| / eps_floor < psi_th.
 
     Parameters
     ----------
     D : ndarray        difference (fraction of total flux), e.g. D_lo
     V0 : float         zero-baseline flux (Jy)
     psi_th : float     detection threshold per visibility
-    D_floor : float    source noise as a fraction of V0 (0 = none)
+    eps_floor : float    source noise as a fraction of V0 (0 = none)
 
     Returns
     -------
     ndarray            sigma_req (Jy), 0 where detection is impossible
     """
     D = np.abs(np.asarray(D, float))
-    arg = (D / psi_th) ** 2 - D_floor ** 2                  # > 0 only above the source limit
+    arg = (D / psi_th) ** 2 - eps_floor ** 2                  # > 0 only above the source limit
     return np.where(arg > 0, V0 * np.sqrt(np.clip(arg, 0.0, None)), 0.0)
 
 
-def sigma_bands(bands, V0, psi_th=3.0, D_floor=0.0):
+def sigma_bands(bands, V0, psi_th=3.0, eps_floor=0.0):
     """
     sigma_req for the three versions of |D| from taper_bands (row 3 band + line).
 
@@ -665,7 +665,7 @@ def sigma_bands(bands, V0, psi_th=3.0, D_floor=0.0):
     -------
     (lo, hi, rep) : tuple of ndarrays over k (Jy)
     """
-    return tuple(required_sigma(d, V0, psi_th, D_floor)
+    return tuple(required_sigma(d, V0, psi_th, eps_floor)
                  for d in (bands["D_lo"], bands["absD"][1], bands["absD"][2]))
 
 
@@ -719,19 +719,19 @@ def improvement(k, sigma_obs, sigma_req, f_levels=(1, 10, 100, 1000), k_max=K_MA
     return dict(F=F, F_min=F_min, k_best=k_best, windows=windows, f_levels=tuple(f_levels))
 
 
-def eps_required(D, psi_th=3.0, D_floor=0.0):
+def eps_required(D, psi_th=3.0, eps_floor=0.0):
     """
     Required INSTRUMENT error as a fraction of the total flux, eps = sigma / V0.
 
     Same condition as required_sigma, in the units of D:
-        Psi = |D| / sqrt(eps^2 + D_floor^2) >= psi_th
-        eps_req = sqrt( (|D| / psi_th)^2 - D_floor^2 )      (0 where impossible)
-    With D_floor = 0:  eps_req = |D| / psi_th.
+        Psi = |D| / sqrt(eps^2 + eps_floor^2) >= psi_th
+        eps_req = sqrt( (|D| / psi_th)^2 - eps_floor^2 )      (0 where impossible)
+    With eps_floor = 0:  eps_req = |D| / psi_th.
     """
-    return required_sigma(D, 1.0, psi_th, D_floor)               # sigma_req with V0 = 1
+    return required_sigma(D, 1.0, psi_th, eps_floor)               # sigma_req with V0 = 1
 
 
-def eps_tradeoff(k, D_lo, psi_th=3.0, D_floor=0.0, eps_min=1e-6, fractions=(0.5, 0.9),
+def eps_tradeoff(k, D_lo, psi_th=3.0, eps_floor=0.0, eps_min=1e-6, fractions=(0.5, 0.9),
                  k_max=K_MAX, n=300):
     """
     How the detection window grows as the instrument error eps is lowered.
@@ -760,7 +760,7 @@ def eps_tradeoff(k, D_lo, psi_th=3.0, D_floor=0.0, eps_min=1e-6, fractions=(0.5,
     ----------
     k : ndarray          baselines (λ), uniform
     D_lo : ndarray       guaranteed difference over k (taper_bands)
-    psi_th, D_floor      as in required_sigma (D_floor = 0: instrument noise only)
+    psi_th, eps_floor      as in required_sigma (eps_floor = 0: instrument noise only)
     eps_min : float      smallest achievable instrument error
     fractions : tuple    window fractions f for eps_f
     k_max : float        largest baseline considered (λ)
@@ -775,7 +775,7 @@ def eps_tradeoff(k, D_lo, psi_th=3.0, D_floor=0.0, eps_min=1e-6, fractions=(0.5,
     k, D_lo = np.asarray(k), np.asarray(D_lo)
     use = k <= k_max
     dk = k[1] - k[0]
-    e_req = np.where(use, eps_required(D_lo, psi_th, D_floor), 0.0)   # eps_req(L)
+    e_req = np.where(use, eps_required(D_lo, psi_th, eps_floor), 0.0)   # eps_req(L)
     width = lambda e: np.sum(e_req >= e) * dk if e > 0 else np.sum(e_req > 0) * dk
     eps_1 = float(e_req.max())
     out = dict(eps_req=e_req, eps_1=eps_1, eps_min=eps_min, W_inf=width(0.0), dk=dk)
@@ -870,7 +870,7 @@ def plot_tradeoff(panels, path="eps_tradeoff.pdf", k_plot_max=10.0):
         b.set_xscale("log")
         b.set_ylim(0, None)                                           # linear axis from 0: nothing cut off
         b.set_xlabel(r"instrument error $\epsilon=\sigma/V_0$")
-        b.set_ylabel(r"window width $W$ (G$\lambda$)")
+        b.set_ylabel(r"window width $\mathcal{W}$ (G$\lambda$)")
         _panel_label(b, "(b)")
     fig.savefig(path, bbox_inches="tight")
     fig.savefig(path.rsplit(".", 1)[0] + ".png", dpi=300, bbox_inches="tight")
@@ -878,7 +878,7 @@ def plot_tradeoff(panels, path="eps_tradeoff.pdf", k_plot_max=10.0):
     return path
 
 
-def print_summary(label, k, bands, sig_req, imp, V0, psi_th, D_floor,
+def print_summary(label, k, bands, sig_req, imp, V0, psi_th, eps_floor,
                   spread=None, floor=None, k_max=K_MAX):
     """
     Print the numbers quoted in the paper for one source size (ranges in Gλ).
@@ -886,7 +886,7 @@ def print_summary(label, k, bands, sig_req, imp, V0, psi_th, D_floor,
     Lines
     -----
     checks           taper invariance of V_JMN1 - V_Sch; largest guaranteed |D|
-    source limit     (D_floor > 0) smallest |D| any instrument can detect, Psi_th D_floor,
+    source limit     (eps_floor > 0) smallest |D| any instrument can detect, Psi_th eps_floor,
                      and where D_lo exceeds it
     sigma_req        largest required error and its baseline (an ideal-instrument target)
     F_min            smallest improvement over today's errors, and its baseline
@@ -895,7 +895,7 @@ def print_summary(label, k, bands, sig_req, imp, V0, psi_th, D_floor,
     fmt = lambda w: ", ".join(f"{a/1e9:.2f}-{b/1e9:.2f}" for a, b in w) or "none"
     k = np.asarray(k)
     m = k <= k_max
-    print(f"=== {label} ===   (V0 = {V0:g} Jy, Psi_th = {psi_th:g}, D_floor = {D_floor:g})")
+    print(f"=== {label} ===   (V0 = {V0:g} Jy, Psi_th = {psi_th:g}, eps_floor = {eps_floor:g})")
     if spread is not None:
         txt = f" (numerical floor {floor:.1e})" if floor is not None else ""
         print(f"V_JMN1 - V_Sch spread over tapers (relative) : {spread:.1e}{txt}")
@@ -903,12 +903,12 @@ def print_summary(label, k, bands, sig_req, imp, V0, psi_th, D_floor,
     print(f"largest guaranteed |D| (D_lo)                : {bands['D_lo'][j]:.2e} "
           f"at {k[j]/1e9:.2f} Gλ   (largest |D|, any taper: {np.max(bands['absD'][1][m]):.2e})")
 
-    if D_floor > 0:
-        lim = psi_th * D_floor
-        print(f"source limit Psi_th * D_floor                : {lim:.2e}  -> detectable in principle on: "
+    if eps_floor > 0:
+        lim = psi_th * eps_floor
+        print(f"source limit Psi_th * eps_floor                : {lim:.2e}  -> detectable in principle on: "
               f"{fmt(segments(k, m & (bands['D_lo'] > lim)))} Gλ")
     else:
-        print("source limit                                 : none (D_floor = 0, instrument noise only)")
+        print("source limit                                 : none (eps_floor = 0, instrument noise only)")
 
     lo = sig_req[0]
     if np.any(lo[m] > 0):
@@ -985,11 +985,11 @@ def draw_amplitudes(ax, x, bands):
     ax.set_yscale("log")
     # bottom: below the deepest point of either bold line (nulls are not cut off)
     ax.set_ylim(_log_bottom(bands["A_sch"][2], bands["A_jmn1"][2]), 1.5)
-    ax.set_ylabel(r"$|V|/V(0)$")
+    ax.set_ylabel(r"$|\mathcal{V}|/\mathcal{V}(0)$")
     _guides(ax)
 
 
-def draw_difference(ax, x, bands, sigma_obs, V0, psi_th, eps_50, eps_90, D_floor, sigma_band=None):
+def draw_difference(ax, x, bands, sigma_obs, V0, psi_th, eps_50, eps_90, eps_floor, sigma_band=None):
     """
     Row 2: |D(L)| and the detection thresholds, all in units of the total flux.
 
@@ -999,7 +999,7 @@ def draw_difference(ax, x, bands, sigma_obs, V0, psi_th, eps_50, eps_90, D_floor
                           sigma_band = (sigma_lo, sigma_hi) its 95% band is shaded around it
       Psi_th eps_50       instrument that opens 50% of the widest window (dashed)
       Psi_th eps_90       instrument that opens 90% of the widest window (dotted)
-      Psi_th D_floor      source-noise limit: no instrument detects |D| below it
+      Psi_th eps_floor      source-noise limit: no instrument detects |D| below it
     Shading: the windows (D_lo >= Psi_th eps) at eps_90 (light) and eps_50 (dark).
     The band is the spread of |D| over tapers; the bold line is the starred pair.
     """
@@ -1009,7 +1009,7 @@ def draw_difference(ax, x, bands, sigma_obs, V0, psi_th, eps_50, eps_90, D_floor
         if np.isfinite(e) and e > 0:
             _shade(ax, segments(k, bands["D_lo"] >= psi_th * e), col)
     ax.fill_between(x, np.maximum(lo, 1e-12), hi, color=COL_INK, alpha=0.2, lw=0)
-    ax.plot(x, rep, color=COL_INK, lw=1.3, label=r"$|D|$")
+    ax.plot(x, rep, color=COL_INK, lw=1.3, label=r"$|\mathcal{D}|$")
     obs_lo = obs_hi = None
     if sigma_band is not None:                                      # GP 95% band of today's errors
         obs_lo, obs_hi = (psi_th * np.asarray(s_, float) / V0 for s_ in sigma_band)
@@ -1021,9 +1021,9 @@ def draw_difference(ax, x, bands, sigma_obs, V0, psi_th, eps_50, eps_90, D_floor
         ax.axhline(psi_th * eps_50, color="#4F6D8F", ls="--", lw=0.9, label=r"$\Psi_{\rm th}\epsilon_{50}$")
     if np.isfinite(eps_90):
         ax.axhline(psi_th * eps_90, color="#4F6D8F", ls=":", lw=0.9, label=r"$\Psi_{\rm th}\epsilon_{90}$")
-    if D_floor > 0:
-        ax.axhline(psi_th * D_floor, color=COL_JMN1, lw=1.0,
-                   label=r"source limit $\Psi_{\rm th}D_{\rm floor}$")
+    if eps_floor > 0:
+        ax.axhline(psi_th * eps_floor, color=COL_JMN1, lw=1.0,
+                   label=r"refractive floor $\Psi_{\rm th}\epsilon_{\rm floor}$")
 
     # y range: top 3x above the highest line; bottom below the lowest point of every
     # line (bold |D|, today's curve, threshold levels) and of the band's lower edge, so
@@ -1031,12 +1031,12 @@ def draw_difference(ax, x, bands, sigma_obs, V0, psi_th, eps_50, eps_90, D_floor
     # gaps it rises far above the data (e.g. ~170 mJy near 2 Gλ) and would squeeze
     # the |D| curves; there the band simply runs off the top of the panel.
     obs = psi_th * np.asarray(sigma_obs) / V0
-    levels = [psi_th * v for v in (eps_50, eps_90, D_floor) if np.isfinite(v) and v > 0]
+    levels = [psi_th * v for v in (eps_50, eps_90, eps_floor) if np.isfinite(v) and v > 0]
     top = 3 * np.nanmax(np.concatenate([np.ravel(hi), np.ravel(obs), levels]))
     lows = [rep, obs, levels] + ([obs_lo] if obs_lo is not None else [])
     ax.set_yscale("log")
     ax.set_ylim(_log_bottom(*lows), top)
-    ax.set_ylabel(r"$|D|$")
+    ax.set_ylabel(r"$|\mathcal{D}|$")
     # legend OUTSIDE, below the x-axis label: it can never cover a plotted feature
     ax.legend(frameon=False, fontsize=6, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.24))
     _guides(ax)
@@ -1053,7 +1053,7 @@ def make_figure(panels, path="bh_ns_visibility.pdf", k_plot_max=10.0):
     ----------
     panels : list of dict
         One dict per column with keys: title, k, bands, sigma_obs, V0, psi_th,
-        eps_50, eps_90, D_floor (eps_50 / eps_90 from eps_tradeoff; D_floor only
+        eps_50, eps_90, eps_floor (eps_50 / eps_90 from eps_tradeoff; eps_floor only
         for the source-limit line, 0 = no line); optional sigma_band = (sigma_lo,
         sigma_hi), the 95% band of sigma_obs (omitted or None = no band).
     path : str
@@ -1069,7 +1069,7 @@ def make_figure(panels, path="bh_ns_visibility.pdf", k_plot_max=10.0):
         x = p["k"] / 1e9                                              # λ -> Gλ for plotting
         draw_amplitudes(ax[0, j], x, p["bands"])
         draw_difference(ax[1, j], x, p["bands"], p["sigma_obs"], p["V0"], p["psi_th"],
-                        p["eps_50"], p["eps_90"], p["D_floor"], p.get("sigma_band"))
+                        p["eps_50"], p["eps_90"], p["eps_floor"], p.get("sigma_band"))
         ax[0, j].set_title(p["title"], fontsize=9, pad=12)            # above the '(a)' label
         for r, lab in ((0, "(a)"), (1, "(b)")):
             ax[r, j].set_xlim(0, k_plot_max)

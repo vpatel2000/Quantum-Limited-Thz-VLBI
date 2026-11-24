@@ -1,5 +1,5 @@
 # (b0, b1) taper pairs reproducing the target equivalent-Gaussian sizes
-# written: 2026-10-25T21:43:56
+# written: 2026-10-30T00:56:33
 # units: b0, b1, width in M; sizes in micro-arcsec
 # meta: em=2  r_in=3.8  dmin=0.1  gap=0.2  b_max=29.411  n_b0=40
 # REP  60  7.392086  10.077764  idx=23
