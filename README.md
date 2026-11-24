@@ -1,4 +1,4 @@
-# Classical-to-Quantum-Limited Terahertz VLBI Toolkit for Ray-Traced Shadows, Visibilities and Detection Requirements of Ultra-Compact Objects
+# Terahertz VLBI Toolkit for Ultra-Compact Objects, from Ray-Traced Shadows and Visibilities to Required Interferometric Sensitivity
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg)](LICENSE.txt)
@@ -526,10 +526,10 @@ If you use this code, please cite both the paper and the software:
 ```bibtex
 @software{Patel2026_code,
   author    = {Patel, Vishwas and Joshi, P. S. and Valiyakath, Swalih A. and Shukla, Munn V. and Pandya, Mehul R.},
-  title     = {Classical-to-Quantum-Limited Terahertz VLBI Toolkit for Ray-Traced Shadows, Visibilities and Detection Requirements of Ultra-Compact Objects},
+  title     = {Terahertz VLBI Toolkit for Ultra-Compact Objects, from Ray-Traced Shadows and Visibilities to Required Interferometric Sensitivity},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {v1.0.0},
+  version   = {v1.0},
   doi       = {10.5281/zenodo.24509272},
   url       = {https://doi.org/10.5281/zenodo.24509272}
 }
